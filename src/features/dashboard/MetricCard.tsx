@@ -26,7 +26,7 @@ export function MetricCard({ icon: Icon, label, value, color, hint, to }: Metric
       <p className="mb-1 text-[10px] font-semibold uppercase leading-tight tracking-wider text-muted-foreground sm:text-xs sm:tracking-widest">
         {label}
       </p>
-      <p className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{value}</p>
+      <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </>
   );
