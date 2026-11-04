@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Bug, Copy, ExternalLink, Eye, Github, Search } from "lucide-react";
 import { useAsync } from "@/hooks/useSkeleton";
 import { useI18n } from "@/hooks/useI18n";
@@ -473,13 +473,16 @@ export function IssuesPage() {
         </div>
       )}
 
-      {selected && (
-        <IssueDetail
-          id={selected}
-          onClose={() => setSelected(null)}
-          onChanged={() => setReloadKey((n) => n + 1)}
-        />
-      )}
+      <AnimatePresence>
+        {selected && (
+          <IssueDetail
+            key={selected}
+            id={selected}
+            onClose={() => setSelected(null)}
+            onChanged={() => setReloadKey((n) => n + 1)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
