@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronLeft, ChevronRight, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { LuxLogo } from "@/components/brand/LuxLogo";
 import { cn } from "@/lib/utils";
 import { SPRING_TRANSITION } from "@/lib/constants";
 import { useAuth } from "@/hooks/useAuth";
@@ -32,19 +33,12 @@ export function Sidebar() {
               transition={{ duration: 0.15 }}
               className="flex items-center gap-2"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-                <Zap className="h-4 w-4 text-primary-foreground" />
-              </div>
-              <span className="text-sm font-semibold tracking-tight text-sidebar-foreground">
-                {t("app.name")}
-              </span>
+              <LuxLogo variant="full" className="h-7" alt={t("app.name")} />
             </motion.div>
           )}
         </AnimatePresence>
         {collapsed && (
-          <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-            <Zap className="h-4 w-4 text-primary-foreground" />
-          </div>
+          <LuxLogo variant="mark" className="mx-auto h-7" alt={t("app.name")} />
         )}
       </div>
 
