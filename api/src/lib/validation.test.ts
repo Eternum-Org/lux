@@ -4,6 +4,7 @@ import {
   localDateOnly,
   todayLocalDate,
   validateEquipmentNote,
+  validateChecklistTemplate,
   validateIncidentTemplate,
   validateLoan,
   validateTicket,
@@ -170,5 +171,79 @@ describe("validateEquipmentNote", () => {
     );
     expect(validateEquipmentNote("a")).toBeNull();
     expect(validateEquipmentNote("a".repeat(2000))).toBeNull();
+  });
+});
+
+describe("validateChecklistTemplate", () => {
+  const ok = {
+    name: "Laboratorio estándar",
+    locationKind: "laboratory",
+    locationId: null,
+    items: [
+      { label: "Encender los equipos", required: true },
+      { key: "k-2", label: "Probar el proyector", required: false },
+    ],
+  };
+
+  test("acepta una plantilla por tipo o por sala", () => {
+    expect(validateChecklistTemplate(ok)).toEqual({});
+    expect(
+      validateChecklistTemplate({ ...ok, locationKind: null, locationId: "loc-1" }),
+    ).toEqual({});
+  });
+
+  test("nombre de 3 a 80 caracteres", () => {
+    expect(validateChecklistTemplate({ ...ok, name: "ab" }).name).toBe(
+      "Nombre: mínimo 3 caracteres",
+    );
+    expect(validateChecklistTemplate({ ...ok, name: "a".repeat(81) }).name).toBe(
+      "Nombre: máximo 80 caracteres",
+    );
+  });
+
+  test("exactamente uno de tipo de sala o sala", () => {
+    expect(validateChecklistTemplate({ ...ok, locationKind: null }).scope).toBe(
+      "Elegí un tipo de sala o una sala",
+    );
+    expect(validateChecklistTemplate({ ...ok, locationId: "loc-1" }).scope).toBe(
+      "Elegí un tipo de sala o una sala, no los dos",
+    );
+    expect(validateChecklistTemplate({ ...ok, locationKind: "oficina" }).scope).toBe(
+      "Tipo de sala inválido",
+    );
+  });
+
+  test("de 1 a 50 ítems", () => {
+    expect(validateChecklistTemplate({ ...ok, items: [] }).items).toBe("Agregá al menos un ítem");
+    const many = Array.from({ length: 51 }, (_, i) => ({ label: `Ítem ${i}`, required: false }));
+    expect(validateChecklistTemplate({ ...ok, items: many }).items).toBe(
+      "Máximo 50 ítems por checklist",
+    );
+    expect(validateChecklistTemplate({ ...ok, items: many.slice(0, 50) })).toEqual({});
+  });
+
+  test("cada ítem de 2 a 120 caracteres", () => {
+    expect(
+      validateChecklistTemplate({ ...ok, items: [{ label: " a ", required: true }] }).items,
+    ).toBe("Ítem: mínimo 2 caracteres");
+    expect(
+      validateChecklistTemplate({ ...ok, items: [{ label: "a".repeat(121), required: true }] }).items,
+    ).toBe("Ítem: máximo 120 caracteres");
+  });
+
+  test("las claves informadas no se repiten", () => {
+    const dup = [
+      { key: "k-1", label: "Uno", required: true },
+      { key: "k-1", label: "Dos", required: true },
+    ];
+    expect(validateChecklistTemplate({ ...ok, items: dup }).items).toBe(
+      "Hay ítems con la misma clave",
+    );
+    // los ítems sin clave reciben una nueva: no cuentan como repetidos
+    const fresh = [
+      { label: "Uno", required: true },
+      { label: "Dos", required: true },
+    ];
+    expect(validateChecklistTemplate({ ...ok, items: fresh })).toEqual({});
   });
 });

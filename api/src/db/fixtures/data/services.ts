@@ -1,5 +1,6 @@
 import type { ServiceRequest } from "@/lib/types";
 import { mockUsers } from "./users";
+import { mockLocations } from "./locations";
 import { genDate } from "../generators";
 
 const [, , , tec1, tec2, tec3, sol1, sol2, sol3, sol4, sol5, sol6] = mockUsers;
@@ -7,7 +8,9 @@ const [, , , tec1, tec2, tec3, sol1, sol2, sol3, sol4, sol5, sol6] = mockUsers;
 // Las fechas son relativas a hoy para que el dashboard siempre tenga datos
 // reales en los periodos de 7, 30 y 90 dias, sin inventar conteos.
 
-export const mockServices: ServiceRequest[] = [
+type ServiceSeed = Omit<ServiceRequest, "locationId" | "location">;
+
+const serviceSeeds: ServiceSeed[] = [
   {
     id: "svc-001",
     type: "lab_preparation",
@@ -367,3 +370,15 @@ export const mockServices: ServiceRequest[] = [
     updatedAt: genDate(77),
   },
 ];
+
+// La sala de una preparacion de laboratorio sale de su numero (como al crearla);
+// los numeros sin laboratorio cargado (3 y 4) quedan sin sala.
+export const mockServices: ServiceRequest[] = serviceSeeds.map((service) => {
+  const lab =
+    service.type === "lab_preparation" && service.labNumber
+      ? mockLocations.find(
+          (l) => l.kind === "laboratory" && String(l.number) === service.labNumber!.trim(),
+        )
+      : undefined;
+  return { ...service, locationId: lab?.id ?? null, location: lab ?? null };
+});

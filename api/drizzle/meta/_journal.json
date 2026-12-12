@@ -71,6 +71,13 @@
       "when": 1793674785449,
       "tag": "0009_mobile_scan",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793678643086,
+      "tag": "0010_room_checklists",
+      "breakpoints": true
     }
   ]
 }

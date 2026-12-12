@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Lock, PackageSearch, QrCode, Siren, Ticket } from "lucide-react";
+import { BookOpen, ClipboardCheck, DoorOpen, Lock, PackageSearch, QrCode, Siren, Ticket } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/hooks/useI18n";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,20 @@ const SHORTCUTS: Shortcut[] = [
     icon: Siren,
     titleKey: "mobile.home.quickIncident",
     descriptionKey: "mobile.home.quickIncidentHelp",
+    staffOnly: true,
+  },
+  {
+    to: ROUTES.MOBILE_ROOMS,
+    icon: ClipboardCheck,
+    titleKey: "mobile.home.myPreparations",
+    descriptionKey: "mobile.home.myPreparationsHelp",
+    staffOnly: true,
+  },
+  {
+    to: ROUTES.MOBILE_ROOM_STATUS,
+    icon: DoorOpen,
+    titleKey: "mobile.home.roomStatus",
+    descriptionKey: "mobile.home.roomStatusHelp",
     staffOnly: true,
   },
   {

@@ -188,12 +188,83 @@ export interface ServiceRequest {
   assignedTo: User | null;
   description: string;
   labNumber: string | null;
+  /** Sala de la solicitud (lab_preparation); labNumber queda por compatibilidad */
+  locationId: string | null;
+  location: Location | null;
   softwareName: string | null;
   equipmentId: string | null;
   resolutionText: string | null;
   createdAt: string;
   updatedAt: string;
 } // Interfaz de servicio
+
+export interface ChecklistItem {
+  /** Estable dentro de la plantilla: los checks de una preparacion se guardan por key */
+  key: string;
+  label: string;
+  required: boolean;
+  position: number;
+} // Item de checklist de una sala
+
+export interface ChecklistTemplate {
+  id: string;
+  name: string;
+  /** Plantilla por tipo de sala; null si es el override de una sala puntual */
+  locationKind: LocationKind | null;
+  /** Override de una sala puntual; null si la plantilla es por tipo */
+  locationId: string | null;
+  location: Location | null;
+  items: ChecklistItem[];
+  status: TemplateStatus;
+  author: User;
+  approvedBy: User | null;
+  approvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+} // Plantilla de checklist (por tipo de sala o por sala)
+
+export type PreparationStatus = "pending" | "in_progress" | "completed" | "cancelled"; // Estado de una preparacion de sala
+
+export interface PreparationCheck {
+  itemKey: string;
+  checkedBy: User;
+  checkedAt: string;
+} // Item marcado en una preparacion
+
+export interface RoomPreparation {
+  id: string;
+  locationId: string;
+  location: Location;
+  /** Solicitud de servicio (lab_preparation) que la origino, si hubo */
+  serviceRequestId: string | null;
+  templateId: string | null;
+  /** Copia de los items de la plantilla al crearla: cambiar la plantilla no altera preparaciones en curso */
+  items: ChecklistItem[];
+  checks: PreparationCheck[];
+  status: PreparationStatus;
+  assignedTo: User | null;
+  createdBy: User;
+  dueAt: string | null;
+  /** false = se completo sin exigir los obligatorios; requiere aceptar la responsabilidad */
+  enforceRequired: boolean;
+  responsibilityAckBy: User | null;
+  responsibilityAckAt: string | null;
+  /** Evidencia en texto (las fotos quedan para otro issue) */
+  note: string | null;
+  completedBy: User | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+} // Preparacion de una sala con su checklist
+
+export interface RoomStatus {
+  location: Location;
+  /** Ultima preparacion completada */
+  lastPreparation: RoomPreparation | null;
+  pendingPreparations: number;
+  openServiceRequests: ServiceRequest[];
+  openTickets: Ticket[];
+} // Estado de una sala: ultima checklist + solicitudes e incidencias abiertas
 
 export type InterventionType =
   | "preventive_maintenance"

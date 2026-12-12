@@ -28,11 +28,17 @@ import { ActivityLog } from "@/features/admin/ActivityLog";
 import { ReportsPage } from "@/features/admin/ReportsPage";
 import { IssuesPage } from "@/features/admin/IssuesPage";
 import { IncidentTemplates } from "@/features/admin/IncidentTemplates";
+import { ChecklistTemplates } from "@/features/admin/ChecklistTemplates";
+import { RoomPreparations } from "@/features/admin/RoomPreparations";
 import { MobileHome } from "@/features/mobile/MobileHome";
 import { ScanPage } from "@/features/mobile/ScanPage";
 import { MobileTickets, MobileTicketDetail } from "@/features/mobile/MobileTickets";
 import { MobileLoan } from "@/features/mobile/MobileLoan";
 import { QuickIncident } from "@/features/mobile/QuickIncident";
+import { MyPreparations } from "@/features/mobile/rooms/MyPreparations";
+import { PreparationChecklist } from "@/features/mobile/rooms/PreparationChecklist";
+import { RoomStatusList } from "@/features/mobile/rooms/RoomStatusList";
+import { RoomStatusDetail } from "@/features/mobile/rooms/RoomStatusDetail";
 import { NotFoundPage } from "@/features/errors/NotFoundPage";
 import { ForbiddenPage } from "@/features/errors/ForbiddenPage";
 import { ServerErrorPage } from "@/features/errors/ServerErrorPage";
@@ -145,6 +151,16 @@ export const router = createBrowserRouter([
         ),
       },
 
+      {
+        // Checklists de sala (#99): el tecnico crea y prueba las suyas
+        path: "checklist-templates",
+        element: (
+          <ProtectedRoute roles={STAFF_ROLES}>
+            <ChecklistTemplates />
+          </ProtectedRoute>
+        ),
+      },
+
       // Vista telefono (#98): MobileLayout reemplaza al panel en < 768px, y en
       // esa vista cualquier ruta fuera de /dashboard/m vuelve al inicio movil
       { path: "m", element: <MobileHome /> },
@@ -157,6 +173,39 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute roles={STAFF_ROLES}>
             <QuickIncident />
+          </ProtectedRoute>
+        ),
+      },
+      // Salas (#99): solo staff, igual que el escaneo
+      {
+        path: "m/rooms",
+        element: (
+          <ProtectedRoute roles={STAFF_ROLES}>
+            <MyPreparations />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "m/rooms/status",
+        element: (
+          <ProtectedRoute roles={STAFF_ROLES}>
+            <RoomStatusList />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "m/rooms/status/:locationId",
+        element: (
+          <ProtectedRoute roles={STAFF_ROLES}>
+            <RoomStatusDetail />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "m/rooms/:id",
+        element: (
+          <ProtectedRoute roles={STAFF_ROLES}>
+            <PreparationChecklist />
           </ProtectedRoute>
         ),
       },
@@ -186,6 +235,8 @@ export const router = createBrowserRouter([
       { path: "reports", element: <ReportsPage /> },
       { path: "issues", element: <IssuesPage /> },
       { path: "incident-templates", element: <IncidentTemplates /> },
+      { path: "checklist-templates", element: <ChecklistTemplates /> },
+      { path: "room-preparations", element: <RoomPreparations /> },
     ],
   },
 

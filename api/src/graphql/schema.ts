@@ -66,6 +66,17 @@ export const typeDefs = /* GraphQL */ `
     myEquipmentNotes(productId: ID!): [EquipmentNote!]!
     incidentTemplates(status: String): [IncidentTemplate!]!
     incidentTemplate(id: ID!): IncidentTemplate
+    # Salas (#99). Plantillas: staff; el tecnico ve las aprobadas y las propias.
+    checklistTemplates(status: String, locationKind: String, locationId: ID): [ChecklistTemplate!]!
+    checklistTemplate(id: ID!): ChecklistTemplate
+    # La plantilla que rige para una sala: su override aprobado, o la aprobada de su tipo
+    resolvedChecklist(locationId: ID!): ChecklistTemplate
+    # Staff. Tecnico: las asignadas a el y las sin asignar; admin: todas
+    roomPreparations(status: String, assignedToId: ID, locationId: ID): [RoomPreparation!]!
+    roomPreparation(id: ID!): RoomPreparation
+    # Estado de salas (staff): ultima preparacion completada + solicitudes e incidencias abiertas
+    roomStatuses(kind: String): [RoomStatus!]!
+    roomStatus(locationId: ID!): RoomStatus
   }
 
   type Mutation {
@@ -123,6 +134,23 @@ export const typeDefs = /* GraphQL */ `
     rejectIncidentTemplate(id: ID!, reason: String!): IncidentTemplate!
     # cualquier estado -> retired (autor si no esta aprobada; admin siempre)
     retireIncidentTemplate(id: ID!): IncidentTemplate!
+    # Salas (#99). Plantillas de checklist: mismo ciclo que las de incidencia.
+    # Un admin las crea directo en approved si pasa publish: true.
+    createChecklistTemplate(input: ChecklistTemplateInput!): ChecklistTemplate!
+    updateChecklistTemplate(id: ID!, input: ChecklistTemplateInput!): ChecklistTemplate!
+    submitChecklistTemplate(id: ID!): ChecklistTemplate!
+    approveChecklistTemplate(id: ID!): ChecklistTemplate!
+    rejectChecklistTemplate(id: ID!, reason: String!): ChecklistTemplate!
+    retireChecklistTemplate(id: ID!): ChecklistTemplate!
+    # Admin. Copia los items de la plantilla vigente de la sala.
+    createRoomPreparation(input: RoomPreparationInput!): RoomPreparation!
+    assignRoomPreparation(id: ID!, technicianId: ID!): RoomPreparation!
+    claimRoomPreparation(id: ID!): RoomPreparation!
+    # Fuera del lock global (alta frecuencia); pasa la preparacion a in_progress
+    toggleChecklistItem(preparationId: ID!, itemKey: String!, checked: Boolean!): RoomPreparation!
+    # enforceRequired false exige acknowledgeResponsibility true (queda quien y cuando)
+    completeRoomPreparation(id: ID!, input: CompletePreparationInput!): RoomPreparation!
+    cancelRoomPreparation(id: ID!, reason: String!): RoomPreparation!
     createIntervention(input: InterventionInput!): Intervention!
     updateIntervention(id: ID!, input: InterventionUpdateInput!): Intervention!
     createComment(input: CommentInput!): Comment!
@@ -342,6 +370,64 @@ export const typeDefs = /* GraphQL */ `
     updatedAt: String!
   }
 
+  type ChecklistItem {
+    key: String!
+    label: String!
+    required: Boolean!
+    position: Int!
+  }
+
+  type ChecklistTemplate {
+    id: ID!
+    name: String!
+    locationKind: String
+    locationId: ID
+    location: Location
+    items: [ChecklistItem!]!
+    status: String!
+    author: User!
+    approvedBy: User
+    approvedAt: String
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type PreparationCheck {
+    itemKey: String!
+    checkedBy: User!
+    checkedAt: String!
+  }
+
+  type RoomPreparation {
+    id: ID!
+    locationId: ID!
+    location: Location!
+    serviceRequestId: ID
+    templateId: ID
+    items: [ChecklistItem!]!
+    checks: [PreparationCheck!]!
+    status: String!
+    assignedTo: User
+    createdBy: User!
+    dueAt: String
+    enforceRequired: Boolean!
+    responsibilityAckBy: User
+    responsibilityAckAt: String
+    note: String
+    completedBy: User
+    completedAt: String
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type RoomStatus {
+    location: Location!
+    lastPreparation: RoomPreparation
+    pendingPreparations: Int!
+    openServiceRequests: [ServiceRequest!]!
+    openTickets: [Ticket!]!
+  }
+
   type Loan {
     id: ID!
     equipment: Product!
@@ -367,6 +453,8 @@ export const typeDefs = /* GraphQL */ `
     assignedTo: User
     description: String!
     labNumber: String
+    locationId: ID
+    location: Location
     softwareName: String
     equipmentId: ID
     resolutionText: String
@@ -698,6 +786,36 @@ export const typeDefs = /* GraphQL */ `
     description: String!
   }
 
+  input ChecklistItemInput {
+    # sin key se genera; se conserva al editar para no perder los checks
+    key: String
+    label: String!
+    required: Boolean!
+  }
+
+  input ChecklistTemplateInput {
+    name: String!
+    # exactamente uno de los dos
+    locationKind: String
+    locationId: ID
+    items: [ChecklistItemInput!]!
+    publish: Boolean
+  }
+
+  input RoomPreparationInput {
+    locationId: ID!
+    serviceRequestId: ID
+    assignedToId: ID
+    dueAt: String
+    note: String
+  }
+
+  input CompletePreparationInput {
+    enforceRequired: Boolean!
+    acknowledgeResponsibility: Boolean
+    note: String
+  }
+
   input TicketCompleteInput {
     diagnosis: String!
     corrected: Boolean!
@@ -716,6 +834,8 @@ export const typeDefs = /* GraphQL */ `
     type: String!
     description: String!
     labNumber: String
+    # lab_preparation: la sala a preparar (preferido sobre labNumber)
+    locationId: ID
     softwareName: String
     equipmentId: ID
   }
@@ -723,5 +843,7 @@ export const typeDefs = /* GraphQL */ `
   input ServiceRequestUpdateInput {
     status: String
     resolutionText: String
+    # undefined deja la sala como esta; null la quita
+    locationId: ID
   }
 `;

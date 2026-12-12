@@ -1,7 +1,7 @@
 import { graphql, http, HttpResponse } from "msw";
 import { mockUsers, mockPasswords, mockTokenVersions } from "./data/users";
 import { mockProducts, mockComponents } from "./data/equipment";
-import { mockLocations } from "./data/locations";
+import { mockLocations, labRoom } from "./data/locations";
 import { mockInterventions } from "./data/interventions";
 import { mockComments } from "./data/comments";
 import { mockReservations } from "./data/reservations";
@@ -11,10 +11,25 @@ import { mockServices } from "./data/services";
 import { mockNotices, mockPendingSeen } from "./data/notices";
 import { mockErrorReports } from "./data/errors";
 import { mockIncidentTemplates } from "./data/incident-templates";
+import { mockChecklistTemplates } from "./data/checklist-templates";
+import { mockRoomPreparations } from "./data/room-preparations";
 import { mockEquipmentNotes, type MockEquipmentNote } from "./data/equipment-notes";
 import { mockScanEvents } from "./data/scan-events";
 import { mockClientKeys } from "./data/client-keys";
 import { requesterOverview } from "./requester";
+import {
+  activeRoom,
+  canOperatePreparation,
+  canSeeChecklist,
+  canSeePreparation,
+  checklistTemplateError,
+  isClosedPreparation,
+  itemsWithKeys,
+  resolveChecklist,
+  retireApprovedInScope,
+  roomStatus,
+  type ChecklistTemplateInput,
+} from "./rooms";
 import { mockActivityLogs } from "./generators";
 import { overlapsInstantRange, withinInstantRange } from "@/lib/date-range";
 import { INVALID_CREDENTIALS_MESSAGE, mockLoginGuard, mockRequestOrigin } from "./login-guard";
@@ -111,6 +126,8 @@ import type {
   EquipmentNote,
   IncidentTemplate,
   TemplateStatus,
+  ChecklistTemplate,
+  RoomPreparation,
   TicketPriority,
 } from "@/lib/types";
 
@@ -469,11 +486,15 @@ function templateUsableBy(caller: User, template: IncidentTemplate): boolean {
   );
 }
 
-function invalidTemplateTransition(template: IncidentTemplate, to: TemplateStatus): string {
+function invalidTemplateTransition(template: { status: TemplateStatus }, to: TemplateStatus): string {
   return `No se puede pasar una plantilla de "${spanishLabel(TEMPLATE_STATUS_CONFIG[template.status])}" a "${spanishLabel(TEMPLATE_STATUS_CONFIG[to])}"`;
 }
 
-function setTemplateStatus(template: IncidentTemplate, status: TemplateStatus, at?: string): void {
+function setTemplateStatus(
+  template: { status: TemplateStatus; updatedAt: string },
+  status: TemplateStatus,
+  at?: string,
+): void {
   template.status = status;
   template.updatedAt = at ?? new Date().toISOString();
 }
@@ -1207,6 +1228,406 @@ export const handlers = [
     return HttpResponse.json({ data: { retireIncidentTemplate: template } });
   }),
 
+  // Salas (#99): plantillas de checklist. Mismo ciclo que las de incidencia.
+  graphql.query("ChecklistTemplates", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { status, locationKind, locationId } = variables as {
+      status?: TemplateStatus;
+      locationKind?: LocationKind;
+      locationId?: string;
+    };
+    const templates = mockChecklistTemplates.filter(
+      (t) =>
+        canSeeChecklist(caller, t) &&
+        (!status || t.status === status) &&
+        (!locationKind || t.locationKind === locationKind) &&
+        (!locationId || t.locationId === locationId),
+    );
+    return HttpResponse.json({ data: { checklistTemplates: templates } });
+  }),
+
+  graphql.query("ChecklistTemplate", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id } = variables as { id: string };
+    const template = mockChecklistTemplates.find((t) => t.id === id) ?? null;
+    if (template && !canSeeChecklist(caller, template)) return HttpResponse.json(FORBIDDEN);
+    return HttpResponse.json({ data: { checklistTemplate: template } });
+  }),
+
+  graphql.query("ResolvedChecklist", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { locationId } = variables as { locationId: string };
+    const location = activeRoom(locationId);
+    const template = location ? resolveChecklist(location) : null;
+    return HttpResponse.json({ data: { resolvedChecklist: template } });
+  }),
+
+  // Staff crea en borrador; un admin con publish: true la deja aprobada
+  graphql.mutation("CreateChecklistTemplate", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { input } = variables as { input: ChecklistTemplateInput };
+    const error = checklistTemplateError(input);
+    if (error) return HttpResponse.json(errorBody(error));
+    const now = new Date().toISOString();
+    const publish = isAdmin(caller.role) && input.publish === true;
+    const location = input.locationId ? (activeRoom(input.locationId) ?? null) : null;
+    const template: ChecklistTemplate = {
+      id: nextId("ckt-", mockChecklistTemplates, 3),
+      name: input.name.trim(),
+      locationKind: (input.locationKind || null) as LocationKind | null,
+      locationId: location?.id ?? null,
+      location,
+      items: itemsWithKeys(input.items, []),
+      status: publish ? "approved" : "draft",
+      author: caller,
+      approvedBy: publish ? caller : null,
+      approvedAt: publish ? now : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    if (publish) retireApprovedInScope(template, now);
+    mockChecklistTemplates.push(template);
+    return HttpResponse.json({ data: { createChecklistTemplate: template } });
+  }),
+
+  graphql.mutation("UpdateChecklistTemplate", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id, input } = variables as { id: string; input: ChecklistTemplateInput };
+    const template = mockChecklistTemplates.find((t) => t.id === id);
+    if (!template) return HttpResponse.json(errorBody("Plantilla no encontrada"));
+    // El autor edita mientras es borrador o esta en prueba; el admin, cualquiera salvo las retiradas
+    const editable = isAdmin(caller.role)
+      ? template.status !== "retired"
+      : template.author.id === caller.id &&
+        (template.status === "draft" || template.status === "testing");
+    if (!editable) return HttpResponse.json(FORBIDDEN);
+    const error = checklistTemplateError(input);
+    if (error) return HttpResponse.json(errorBody(error));
+    const location = input.locationId ? (activeRoom(input.locationId) ?? null) : null;
+    Object.assign(template, {
+      name: input.name.trim(),
+      locationKind: (input.locationKind || null) as LocationKind | null,
+      locationId: location?.id ?? null,
+      location,
+      items: itemsWithKeys(input.items, template.items),
+      updatedAt: new Date().toISOString(),
+    });
+    return HttpResponse.json({ data: { updateChecklistTemplate: template } });
+  }),
+
+  // draft -> testing (autor o admin)
+  graphql.mutation("SubmitChecklistTemplate", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id } = variables as { id: string };
+    const template = mockChecklistTemplates.find((t) => t.id === id);
+    if (!template) return HttpResponse.json(errorBody("Plantilla no encontrada"));
+    if (template.author.id !== caller.id && !isAdmin(caller.role)) {
+      return HttpResponse.json(FORBIDDEN);
+    }
+    if (template.status !== "draft") {
+      return HttpResponse.json(errorBody(invalidTemplateTransition(template, "testing")));
+    }
+    setTemplateStatus(template, "testing");
+    return HttpResponse.json({ data: { submitChecklistTemplate: template } });
+  }),
+
+  // testing -> approved (admin). La aprobada anterior del mismo alcance se retira
+  graphql.mutation("ApproveChecklistTemplate", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, ADMIN_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id } = variables as { id: string };
+    const template = mockChecklistTemplates.find((t) => t.id === id);
+    if (!template) return HttpResponse.json(errorBody("Plantilla no encontrada"));
+    if (template.status !== "testing") {
+      return HttpResponse.json(errorBody(invalidTemplateTransition(template, "approved")));
+    }
+    const now = new Date().toISOString();
+    retireApprovedInScope(template, now);
+    setTemplateStatus(template, "approved", now);
+    template.approvedBy = caller;
+    template.approvedAt = now;
+    return HttpResponse.json({ data: { approveChecklistTemplate: template } });
+  }),
+
+  // testing -> draft con motivo (admin). El motivo no se guarda: el tipo no lo tiene
+  graphql.mutation("RejectChecklistTemplate", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, ADMIN_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id, reason } = variables as { id: string; reason: string };
+    const template = mockChecklistTemplates.find((t) => t.id === id);
+    if (!template) return HttpResponse.json(errorBody("Plantilla no encontrada"));
+    if (!reason?.trim()) return HttpResponse.json(errorBody("Indicá el motivo del rechazo"));
+    if (template.status !== "testing") {
+      return HttpResponse.json(errorBody(invalidTemplateTransition(template, "draft")));
+    }
+    setTemplateStatus(template, "draft");
+    return HttpResponse.json({ data: { rejectChecklistTemplate: template } });
+  }),
+
+  // cualquier estado -> retired (autor si no esta aprobada; admin siempre)
+  graphql.mutation("RetireChecklistTemplate", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id } = variables as { id: string };
+    const template = mockChecklistTemplates.find((t) => t.id === id);
+    if (!template) return HttpResponse.json(errorBody("Plantilla no encontrada"));
+    const allowed =
+      isAdmin(caller.role) || (template.author.id === caller.id && template.status !== "approved");
+    if (!allowed) return HttpResponse.json(FORBIDDEN);
+    if (template.status === "retired") {
+      return HttpResponse.json(errorBody(invalidTemplateTransition(template, "retired")));
+    }
+    setTemplateStatus(template, "retired");
+    return HttpResponse.json({ data: { retireChecklistTemplate: template } });
+  }),
+
+  // Salas (#99): preparaciones. Staff: el tecnico ve las suyas y las sin asignar
+  graphql.query("RoomPreparations", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { status, assignedToId, locationId } = variables as {
+      status?: string;
+      assignedToId?: string;
+      locationId?: string;
+    };
+    const preparations = mockRoomPreparations.filter(
+      (p) =>
+        canSeePreparation(caller, p) &&
+        (!status || p.status === status) &&
+        (!assignedToId || p.assignedTo?.id === assignedToId) &&
+        (!locationId || p.locationId === locationId),
+    );
+    return HttpResponse.json({ data: { roomPreparations: preparations } });
+  }),
+
+  graphql.query("RoomPreparation", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id } = variables as { id: string };
+    const preparation = mockRoomPreparations.find((p) => p.id === id) ?? null;
+    if (preparation && !canSeePreparation(caller, preparation)) {
+      return HttpResponse.json(FORBIDDEN);
+    }
+    return HttpResponse.json({ data: { roomPreparation: preparation } });
+  }),
+
+  // Copia los items de la plantilla que rige para la sala (override o tipo)
+  graphql.mutation("CreateRoomPreparation", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, ADMIN_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { input } = variables as {
+      input: {
+        locationId: string;
+        serviceRequestId?: string | null;
+        assignedToId?: string | null;
+        dueAt?: string | null;
+        note?: string | null;
+      };
+    };
+    const location = activeRoom(input.locationId);
+    if (!location) return HttpResponse.json(errorBody("Sala no encontrada"));
+    const template = resolveChecklist(location);
+    if (!template) {
+      return HttpResponse.json(
+        errorBody("La sala no tiene una plantilla aprobada: aprobá una para su tipo o para la sala"),
+      );
+    }
+    const serviceRequest = input.serviceRequestId
+      ? mockServices.find((s) => s.id === input.serviceRequestId)
+      : undefined;
+    if (input.serviceRequestId && !serviceRequest) {
+      return HttpResponse.json(errorBody("Solicitud no encontrada"));
+    }
+    let assignedTo: User | null = null;
+    if (input.assignedToId) {
+      const tech = mockUsers.find((u) => u.id === input.assignedToId && u.isActive);
+      if (!tech) return HttpResponse.json(errorBody("No encontrado"));
+      if (!isStaff(tech.role)) {
+        return HttpResponse.json(errorBody("Solo se puede asignar a personal técnico"));
+      }
+      assignedTo = tech;
+    }
+    const now = new Date().toISOString();
+    const preparation: RoomPreparation = {
+      id: nextId("prp-", mockRoomPreparations, 3),
+      locationId: location.id,
+      location,
+      serviceRequestId: serviceRequest?.id ?? null,
+      templateId: template.id,
+      items: template.items.map((item) => ({ ...item })),
+      checks: [],
+      status: "pending",
+      assignedTo,
+      createdBy: caller,
+      dueAt: input.dueAt ?? null,
+      enforceRequired: true,
+      responsibilityAckBy: null,
+      responsibilityAckAt: null,
+      note: input.note?.trim() || null,
+      completedBy: null,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    mockRoomPreparations.push(preparation);
+    return HttpResponse.json({ data: { createRoomPreparation: preparation } });
+  }),
+
+  graphql.mutation("AssignRoomPreparation", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, ADMIN_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id, technicianId } = variables as { id: string; technicianId: string };
+    const preparation = mockRoomPreparations.find((p) => p.id === id);
+    if (!preparation) return HttpResponse.json(errorBody("Preparación no encontrada"));
+    const tech = mockUsers.find((u) => u.id === technicianId && u.isActive);
+    if (!tech) return HttpResponse.json(errorBody("No encontrado"));
+    if (!isStaff(tech.role)) {
+      return HttpResponse.json(errorBody("Solo se puede asignar a personal técnico"));
+    }
+    if (isClosedPreparation(preparation)) {
+      return HttpResponse.json(errorBody("La preparación ya está cerrada"));
+    }
+    preparation.assignedTo = tech;
+    preparation.updatedAt = new Date().toISOString();
+    return HttpResponse.json({ data: { assignRoomPreparation: preparation } });
+  }),
+
+  graphql.mutation("ClaimRoomPreparation", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id } = variables as { id: string };
+    const preparation = mockRoomPreparations.find((p) => p.id === id);
+    if (!preparation) return HttpResponse.json(errorBody("Preparación no encontrada"));
+    if (isClosedPreparation(preparation)) {
+      return HttpResponse.json(errorBody("La preparación ya está cerrada"));
+    }
+    if (preparation.assignedTo) {
+      return HttpResponse.json(
+        errorBody(`La preparación ya la tomó ${preparation.assignedTo.name}`),
+      );
+    }
+    preparation.assignedTo = caller;
+    preparation.updatedAt = new Date().toISOString();
+    return HttpResponse.json({ data: { claimRoomPreparation: preparation } });
+  }),
+
+  // Idempotente: marcar un item ya marcado (o desmarcar uno sin marcar) no cambia nada
+  graphql.mutation("ToggleChecklistItem", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { preparationId, itemKey, checked } = variables as {
+      preparationId: string;
+      itemKey: string;
+      checked: boolean;
+    };
+    const preparation = mockRoomPreparations.find((p) => p.id === preparationId);
+    if (!preparation) return HttpResponse.json(errorBody("Preparación no encontrada"));
+    if (!canOperatePreparation(caller, preparation)) return HttpResponse.json(FORBIDDEN);
+    if (isClosedPreparation(preparation)) {
+      return HttpResponse.json(errorBody("La preparación ya está cerrada"));
+    }
+    if (!preparation.items.some((item) => item.key === itemKey)) {
+      return HttpResponse.json(errorBody("El ítem no está en la checklist"));
+    }
+    const now = new Date().toISOString();
+    const index = preparation.checks.findIndex((c) => c.itemKey === itemKey);
+    if (checked && index === -1) {
+      preparation.checks.push({ itemKey, checkedBy: caller, checkedAt: now });
+    } else if (!checked && index !== -1) {
+      preparation.checks.splice(index, 1);
+    }
+    if (preparation.status === "pending") preparation.status = "in_progress";
+    preparation.updatedAt = now;
+    return HttpResponse.json({ data: { toggleChecklistItem: preparation } });
+  }),
+
+  // Con enforceRequired, los obligatorios tienen que estar marcados. Sin el, hay
+  // que aceptar la responsabilidad: queda quien y cuando
+  graphql.mutation("CompleteRoomPreparation", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id, input } = variables as {
+      id: string;
+      input: { enforceRequired: boolean; acknowledgeResponsibility?: boolean | null; note?: string | null };
+    };
+    const preparation = mockRoomPreparations.find((p) => p.id === id);
+    if (!preparation) return HttpResponse.json(errorBody("Preparación no encontrada"));
+    if (!canOperatePreparation(caller, preparation)) return HttpResponse.json(FORBIDDEN);
+    if (isClosedPreparation(preparation)) {
+      return HttpResponse.json(errorBody("La preparación ya está cerrada"));
+    }
+    const checked = new Set(preparation.checks.map((c) => c.itemKey));
+    const now = new Date().toISOString();
+    if (input.enforceRequired) {
+      const missing = preparation.items.filter((item) => item.required && !checked.has(item.key));
+      if (missing.length > 0) {
+        const names = missing.map((item) => item.label).join(", ");
+        return HttpResponse.json(errorBody(`Faltan ítems obligatorios: ${names}`));
+      }
+    } else if (input.acknowledgeResponsibility !== true) {
+      return HttpResponse.json(
+        errorBody("Para completar sin los obligatorios hay que aceptar la responsabilidad"),
+      );
+    }
+    preparation.enforceRequired = input.enforceRequired;
+    preparation.responsibilityAckBy = input.enforceRequired ? null : caller;
+    preparation.responsibilityAckAt = input.enforceRequired ? null : now;
+    if (input.note?.trim()) preparation.note = input.note.trim();
+    preparation.status = "completed";
+    preparation.completedBy = caller;
+    preparation.completedAt = now;
+    preparation.updatedAt = now;
+    // Si venia de una solicitud, la cierra cuando el paso lo permite
+    const service = mockServices.find((s) => s.id === preparation.serviceRequestId);
+    if (service && SERVICE_TRANSITIONS[service.status].includes("completed")) {
+      service.status = "completed";
+      service.updatedAt = now;
+      notify(service.requestedBy, "service_request", service.id, "completed", caller);
+    }
+    return HttpResponse.json({ data: { completeRoomPreparation: preparation } });
+  }),
+
+  graphql.mutation("CancelRoomPreparation", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, ADMIN_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { id, reason } = variables as { id: string; reason: string };
+    const preparation = mockRoomPreparations.find((p) => p.id === id);
+    if (!preparation) return HttpResponse.json(errorBody("Preparación no encontrada"));
+    if (!reason?.trim()) return HttpResponse.json(errorBody("Indicá el motivo de la cancelación"));
+    if (isClosedPreparation(preparation)) {
+      return HttpResponse.json(errorBody("La preparación ya está cerrada"));
+    }
+    preparation.status = "cancelled";
+    preparation.updatedAt = new Date().toISOString();
+    return HttpResponse.json({ data: { cancelRoomPreparation: preparation } });
+  }),
+
+  // Estado de salas (staff): una fila por sala activa, del tipo pedido si lo hay
+  graphql.query("RoomStatuses", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { kind } = variables as { kind?: LocationKind };
+    const statuses = mockLocations
+      .filter((l) => !l.deletedAt && (!kind || l.kind === kind))
+      .map((l) => roomStatus(withProductCount(l)));
+    return HttpResponse.json({ data: { roomStatuses: statuses } });
+  }),
+
+  graphql.query("RoomStatus", ({ request, variables }) => {
+    const caller = getCaller(request);
+    if (!hasRole(caller, STAFF_ROLES)) return HttpResponse.json(FORBIDDEN);
+    const { locationId } = variables as { locationId: string };
+    const location = activeRoom(locationId);
+    const status = location ? roomStatus(withProductCount(location)) : null;
+    return HttpResponse.json({ data: { roomStatus: status } });
+  }),
+
   // Mobile (#98): escaneos QR
   graphql.mutation("RecordScan", ({ request, variables }) => {
     const caller = getCaller(request);
@@ -1704,6 +2125,7 @@ export const handlers = [
         type: string;
         description: string;
         labNumber?: string;
+        locationId?: string;
         softwareName?: string;
         equipmentId?: string;
       };
@@ -1713,6 +2135,13 @@ export const handlers = [
     if (input.equipmentId && !activeProduct(input.equipmentId)) {
       return HttpResponse.json({ errors: [{ message: "Equipo no encontrado" }] });
     }
+    // La sala elegida manda; sin ella, el numero de laboratorio la identifica
+    const location = input.locationId
+      ? (activeRoom(input.locationId) ?? null)
+      : labRoom(input.labNumber ?? null).location;
+    if (input.locationId && !location) {
+      return HttpResponse.json({ errors: [{ message: "Sala no encontrada" }] });
+    }
     const newService: ServiceRequest = {
       id: nextId("svc-", mockServices, 3),
       type: input.type as ServiceRequest["type"],
@@ -1720,7 +2149,10 @@ export const handlers = [
       requestedBy: user,
       assignedTo: null,
       description: input.description.trim(),
-      labNumber: input.labNumber ?? null,
+      labNumber:
+        input.labNumber ?? (location?.kind === "laboratory" ? String(location.number) : null),
+      locationId: location?.id ?? null,
+      location,
       softwareName: input.softwareName ?? null,
       equipmentId: input.equipmentId ?? null,
       resolutionText: null,

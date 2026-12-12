@@ -16,6 +16,7 @@ import type {
   StudentShift,
   TicketPriority,
   TemplateStatus,
+  PreparationStatus,
 } from "./types";
 import { plain, type MessageKey } from "@/i18n";
 
@@ -80,6 +81,7 @@ export const ROUTES = {
   PROFILE: "/dashboard/profile",
   HELP: "/dashboard/help",
   INCIDENT_TEMPLATES: "/dashboard/incident-templates",
+  CHECKLIST_TEMPLATES: "/dashboard/checklist-templates",
   // Vista telefono (#98): layout propio bajo /dashboard/m
   MOBILE: "/dashboard/m",
   MOBILE_SCAN: "/dashboard/m/scan",
@@ -87,6 +89,9 @@ export const ROUTES = {
   MOBILE_LOAN: "/dashboard/m/loan",
   MOBILE_INCIDENT: "/dashboard/m/incident",
   MOBILE_NEW_EQUIPMENT: "/dashboard/m/equipment/new",
+  // Salas (#99): mis preparaciones, checklist de una preparacion, estado de salas
+  MOBILE_ROOMS: "/dashboard/m/rooms",
+  MOBILE_ROOM_STATUS: "/dashboard/m/rooms/status",
   ADMIN: "/admin",
   ADMIN_USERS: "/admin/users",
   ADMIN_ROLES: "/admin/roles",
@@ -94,6 +99,8 @@ export const ROUTES = {
   ADMIN_REPORTS: "/admin/reports",
   ADMIN_ISSUES: "/admin/issues",
   ADMIN_INCIDENT_TEMPLATES: "/admin/incident-templates",
+  ADMIN_CHECKLIST_TEMPLATES: "/admin/checklist-templates",
+  ADMIN_ROOM_PREPARATIONS: "/admin/room-preparations",
   NOT_FOUND: "/404",
   FORBIDDEN: "/403",
   SERVER_ERROR: "/500",
@@ -144,7 +151,19 @@ export const TEMPLATE_STATUS_CONFIG: Record<TemplateStatus, StatusConfig> = {
   testing: statusConfig("status.template.testing", "warning"),
   approved: statusConfig("status.template.approved", "success"),
   retired: statusConfig("status.template.retired", "destructive"),
-}; // Ciclo de vida de una plantilla de incidencia
+}; // Ciclo de vida de una plantilla (de incidencia o de checklist)
+
+export const PREPARATION_STATUS_CONFIG: Record<PreparationStatus, StatusConfig> = {
+  pending: statusConfig("status.preparation.pending", "warning"),
+  in_progress: statusConfig("status.preparation.in_progress", "info"),
+  completed: statusConfig("status.preparation.completed", "success"),
+  cancelled: statusConfig("status.preparation.cancelled", "muted"),
+}; // Estado de una preparacion de sala
+
+/** La preparacion sigue abierta: se puede tomar, marcar y completar */
+export function isPreparationOpen(status: PreparationStatus): boolean {
+  return status === "pending" || status === "in_progress";
+}
 
 export const EQUIPMENT_STATUS_CONFIG: Record<EquipmentStatus, StatusConfig> = {
   available: statusConfig("status.equipment.available", "success"),

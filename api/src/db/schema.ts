@@ -19,6 +19,7 @@ import {
   LOCATION_KINDS,
   NOTICE_ENTITIES,
   NOTICE_KINDS,
+  PREPARATION_STATUSES,
   RESERVATION_RESOURCES,
   RESERVATION_STATUSES,
   SCAN_CONTEXTS,
@@ -31,6 +32,9 @@ import {
   TICKET_STATUSES,
   USER_ROLES,
 } from "./enums";
+
+// Forma de un item de checklist guardado en jsonb (plantillas y preparaciones)
+export type ChecklistItemJson = { key: string; label: string; required: boolean; position: number };
 
 // Bajas logicas: `deleted_at` (texto ISO) en las tablas que acumulan historial.
 // La fila nunca se borra: la API deja de mostrarla, y la auditoria y la base
@@ -256,6 +260,9 @@ export const serviceRequests = pgTable(
     assignedToId: text("assigned_to_id").references(() => users.id),
     description: text("description").notNull(),
     labNumber: text("lab_number"),
+    // Sala de la solicitud: lab_preparation la setea; las solicitudes abiertas por
+    // sala (estado de la sala) salen de aca. lab_number queda por compatibilidad.
+    locationId: text("location_id").references(() => locations.id),
     softwareName: text("software_name"),
     equipmentId: text("equipment_id").references(() => products.id),
     resolutionText: text("resolution_text"),
@@ -265,6 +272,7 @@ export const serviceRequests = pgTable(
   },
   (t) => [
     index("services_status_idx").on(t.status),
+    index("services_location_idx").on(t.locationId),
     check("service_requests_type_check", oneOf(t.type, SERVICE_TYPES)),
     check("service_requests_status_check", oneOf(t.status, SERVICE_STATUSES)),
   ],
@@ -501,6 +509,104 @@ export const incidentTemplates = pgTable(
   ],
 );
 
+// Plantillas de checklist de salas (#99). Una plantilla es por tipo de sala
+// (location_kind) o el override de una sala puntual (location_id), nunca las
+// dos. Para una sala rige su override aprobado; si no tiene, la del tipo. Mismo
+// ciclo que las plantillas de incidencia: draft -> testing -> approved -> retired.
+// Los items son una lista corta que se lee y se copia entera: jsonb.
+export const checklistTemplates = pgTable(
+  "checklist_templates",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    locationKind: text("location_kind"),
+    locationId: text("location_id").references(() => locations.id),
+    items: jsonb("items").$type<ChecklistItemJson[]>().notNull().default(sql`'[]'::jsonb`),
+    status: text("status").notNull().default("draft"),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => users.id),
+    approvedById: text("approved_by_id").references(() => users.id),
+    approvedAt: text("approved_at"),
+    createdAt,
+    updatedAt,
+    deletedAt: text("deleted_at"),
+  },
+  (t) => [
+    index("checklist_templates_kind_idx").on(t.locationKind),
+    index("checklist_templates_location_idx").on(t.locationId),
+    check("checklist_templates_status_check", oneOf(t.status, TEMPLATE_STATUSES)),
+    check(
+      "checklist_templates_kind_check",
+      sql`${t.locationKind} is null or ${oneOf(t.locationKind, LOCATION_KINDS)}`,
+    ),
+    // por tipo o por sala, exactamente uno
+    check("checklist_templates_scope_check", sql`(${t.locationKind} is null) <> (${t.locationId} is null)`),
+    check("checklist_templates_items_check", sql`jsonb_typeof(${t.items}) = 'array'`),
+  ],
+);
+
+// Preparacion de una sala. `items` es la copia de la plantilla al crearla: editar
+// la plantilla no cambia una preparacion en curso. Completar exige todos los
+// items obligatorios salvo que se desactive (enforce_required = false), y eso
+// solo vale con la aceptacion de responsabilidad registrada (quien y cuando).
+export const roomPreparations = pgTable(
+  "room_preparations",
+  {
+    id: text("id").primaryKey(),
+    locationId: text("location_id")
+      .notNull()
+      .references(() => locations.id),
+    serviceRequestId: text("service_request_id").references(() => serviceRequests.id),
+    templateId: text("template_id").references(() => checklistTemplates.id),
+    items: jsonb("items").$type<ChecklistItemJson[]>().notNull().default(sql`'[]'::jsonb`),
+    status: text("status").notNull().default("pending"),
+    assignedToId: text("assigned_to_id").references(() => users.id),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => users.id),
+    dueAt: text("due_at"),
+    enforceRequired: boolean("enforce_required").notNull().default(true),
+    responsibilityAckById: text("responsibility_ack_by_id").references(() => users.id),
+    responsibilityAckAt: text("responsibility_ack_at"),
+    note: text("note"),
+    completedById: text("completed_by_id").references(() => users.id),
+    completedAt: text("completed_at"),
+    createdAt,
+    updatedAt,
+    deletedAt: text("deleted_at"),
+  },
+  (t) => [
+    index("room_preparations_location_idx").on(t.locationId),
+    index("room_preparations_assigned_idx").on(t.assignedToId),
+    index("room_preparations_status_idx").on(t.status),
+    check("room_preparations_status_check", oneOf(t.status, PREPARATION_STATUSES)),
+    check("room_preparations_items_check", sql`jsonb_typeof(${t.items}) = 'array'`),
+    // desactivar la obligatoriedad sin aceptar la responsabilidad no se guarda
+    check(
+      "room_preparations_ack_check",
+      sql`${t.enforceRequired} or (${t.responsibilityAckById} is not null and ${t.responsibilityAckAt} is not null)`,
+    ),
+  ],
+);
+
+// Items marcados de una preparacion: una fila por item (desmarcar la borra). En
+// tabla aparte y no en el jsonb para que dos tecnicos marquen a la vez sin pisarse.
+export const roomPreparationChecks = pgTable(
+  "room_preparation_checks",
+  {
+    preparationId: text("preparation_id")
+      .notNull()
+      .references(() => roomPreparations.id),
+    itemKey: text("item_key").notNull(),
+    checkedById: text("checked_by_id")
+      .notNull()
+      .references(() => users.id),
+    checkedAt: text("checked_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.preparationId, t.itemKey] })],
+);
+
 export const activityLogs = pgTable("activity_logs", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull(),
@@ -527,4 +633,7 @@ export type ErrorReportRow = typeof errorReports.$inferSelect;
 export type ScanEventRow = typeof scanEvents.$inferSelect;
 export type EquipmentNoteRow = typeof equipmentNotes.$inferSelect;
 export type IncidentTemplateRow = typeof incidentTemplates.$inferSelect;
+export type ChecklistTemplateRow = typeof checklistTemplates.$inferSelect;
+export type RoomPreparationRow = typeof roomPreparations.$inferSelect;
+export type RoomPreparationCheckRow = typeof roomPreparationChecks.$inferSelect;
 export type ActivityLogRow = typeof activityLogs.$inferSelect;
