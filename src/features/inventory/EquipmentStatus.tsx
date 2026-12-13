@@ -10,6 +10,7 @@ import { LuxPieChart } from "@/components/charts/PieChart";
 import { LuxBarChart } from "@/components/charts/BarChart";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { ChartSkeleton } from "@/components/skeletons/CardSkeleton";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const PRODUCTS_QUERY = `
  query GetProducts {
@@ -54,12 +55,15 @@ export function EquipmentStatus() {
         <p className="text-sm text-muted-foreground mt-0.5">{t("equipmentStatus.subtitle")}</p>
       </div>
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <ChartSkeleton />
-          <ChartSkeleton />
-        </div>
-      ) : (
+      <SkeletonSwap
+        loading={isLoading}
+        skeleton={
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <ChartSkeleton />
+            <ChartSkeleton />
+          </div>
+        }
+      >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <LuxPieChart data={byLocation} title={t("equipmentStatus.byLocation")} />
           <LuxBarChart
@@ -68,11 +72,9 @@ export function EquipmentStatus() {
             color="rgb(255,159,10)"
           />
         </div>
-      )}
+      </SkeletonSwap>
 
-      {isLoading ? (
-        <TableSkeleton rows={8} cols={6} />
-      ) : (
+      <SkeletonSwap loading={isLoading} skeleton={<TableSkeleton rows={8} cols={6} />}>
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -142,7 +144,7 @@ export function EquipmentStatus() {
             </tbody>
           </table>
         </motion.div>
-      )}
+      </SkeletonSwap>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { gql, formatDate, formatDateTime, cn, errorMessage } from "@/lib/utils";
 import { getLocale } from "@/i18n";
 import { RESERVATION_STATUS_CONFIG, CHANGEABLE_RESERVATION_STATUSES } from "@/lib/constants";
-import { isStaff } from "@/lib/roles";
+import { canReserve, isStaff } from "@/lib/roles";
 import type { Reservation, ReservationStatus } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ import { useDateRangeParams } from "@/hooks/useDateRangeParams";
 import { NoticeLine, PinMark, pinRowClass } from "@/components/ui/pin";
 import { idQuery, pinnedFirst, reservationPin } from "@/lib/pins";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const RESERVATIONS_QUERY = `
   query GetReservations($status: String, $startDate: String, $endDate: String) {
@@ -177,10 +178,12 @@ export function ReservationsPage() {
             {staff ? t("reservations.subtitle.staff") : t("reservations.subtitle.own")}
           </p>
         </div>
-        <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setEditing("new")}>
-          <Plus className="h-3.5 w-3.5" />
-          {t("reservations.new")}
-        </Button>
+        {canReserve(user) && (
+          <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setEditing("new")}>
+            <Plus className="h-3.5 w-3.5" />
+            {t("reservations.new")}
+          </Button>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -232,145 +235,148 @@ export function ReservationsPage() {
         <ErrorAlert>{actionError || t("common.error", { error: error ?? "" })}</ErrorAlert>
       )}
 
-      {isLoading && !data ? (
-        <TableSkeleton rows={6} cols={columns.length} />
-      ) : listed.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground text-sm">
-          {term
-            ? t("reservations.emptySearch")
-            : dateActive
-              ? t("filters.emptyRange")
-              : statusFilter
-                ? t("reservations.emptyStatus")
-                : hiddenFinished > 0
-                  ? t("reservations.emptyOpen")
-                  : t("reservations.empty")}
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300",
-            isLoading && "opacity-75 pointer-events-none",
-          )}
-        >
-          <TooltipProvider delayDuration={200}>
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  {columns.map((h) => (
-                    <th
-                      key={h}
-                      className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((r) => {
-                  const statusConf = RESERVATION_STATUS_CONFIG[r.status];
-                  const busy = busyId === r.id;
-                  const ResourceIcon = r.resourceType === "equipment" ? Package : MapPin;
-                  const pinState = pin(r);
-                  const notice = noticeFor("reservation", r.id);
-                  return (
-                    <tr
-                      key={r.id}
-                      className={cn(
-                        "border-b border-border last:border-0 transition-colors",
-                        pinRowClass(pinState),
-                      )}
-                    >
-                      <td className="px-4 py-3 min-w-36 max-w-60 whitespace-normal">
-                        <span className="flex items-start gap-2 text-sm font-semibold text-foreground">
-                          <ResourceIcon className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
-                          {resourceName(r)}
-                        </span>
-                        <span className="block pl-5.5 font-mono text-xs text-muted-foreground">
-                          <PinMark state={pinState} />
-                          {r.id}
-                        </span>
-                      </td>
-                      {staff && (
-                        <td className="px-4 py-3 text-sm text-muted-foreground whitespace-normal">
-                          {r.user.name}
-                        </td>
-                      )}
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        <ReservationSchedule startsAt={r.startsAt} endsAt={r.endsAt} />
-                      </td>
-                      <td className="px-4 py-3 text-sm text-foreground min-w-36 max-w-64 whitespace-normal">
-                        {r.purpose}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge color={statusConf.color} withDot>
-                          {statusConf.label}
-                        </Badge>
-                        {r.status === "rejected" && r.rejectionReason && (
-                          <p className="text-xs text-muted-foreground mt-1 max-w-48 whitespace-normal">
-                            {r.rejectionReason}
-                          </p>
+      <SkeletonSwap
+        loading={isLoading && !data}
+        skeleton={<TableSkeleton rows={6} cols={columns.length} />}
+      >
+        {listed.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground text-sm">
+            {term
+              ? t("reservations.emptySearch")
+              : dateActive
+                ? t("filters.emptyRange")
+                : statusFilter
+                  ? t("reservations.emptyStatus")
+                  : hiddenFinished > 0
+                    ? t("reservations.emptyOpen")
+                    : t("reservations.empty")}
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300",
+              isLoading && "opacity-75 pointer-events-none",
+            )}
+          >
+            <TooltipProvider delayDuration={200}>
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-border">
+                    {columns.map((h) => (
+                      <th
+                        key={h}
+                        className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((r) => {
+                    const statusConf = RESERVATION_STATUS_CONFIG[r.status];
+                    const busy = busyId === r.id;
+                    const ResourceIcon = r.resourceType === "equipment" ? Package : MapPin;
+                    const pinState = pin(r);
+                    const notice = noticeFor("reservation", r.id);
+                    return (
+                      <tr
+                        key={r.id}
+                        className={cn(
+                          "border-b border-border last:border-0 transition-colors",
+                          pinRowClass(pinState),
                         )}
-                        {/* El aviso de cancelacion ya dice quien la cancelo */}
-                        {r.status === "cancelled" &&
-                          r.cancelledBy &&
-                          notice?.kind !== "cancelled" && (
+                      >
+                        <td className="px-4 py-3 min-w-36 max-w-60 whitespace-normal">
+                          <span className="flex items-start gap-2 text-sm font-semibold text-foreground">
+                            <ResourceIcon className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                            {resourceName(r)}
+                          </span>
+                          <span className="block pl-5.5 font-mono text-xs text-muted-foreground">
+                            <PinMark state={pinState} />
+                            {r.id}
+                          </span>
+                        </td>
+                        {staff && (
+                          <td className="px-4 py-3 text-sm text-muted-foreground whitespace-normal">
+                            {r.user.name}
+                          </td>
+                        )}
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          <ReservationSchedule startsAt={r.startsAt} endsAt={r.endsAt} />
+                        </td>
+                        <td className="px-4 py-3 text-sm text-foreground min-w-36 max-w-64 whitespace-normal">
+                          {r.purpose}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge color={statusConf.color} withDot>
+                            {statusConf.label}
+                          </Badge>
+                          {r.status === "rejected" && r.rejectionReason && (
                             <p className="text-xs text-muted-foreground mt-1 max-w-48 whitespace-normal">
-                              {t("reservations.cancelledBy", { name: r.cancelledBy.name })}
+                              {r.rejectionReason}
                             </p>
                           )}
-                        {notice && <NoticeLine notice={notice} />}
-                      </td>
-                      <td className="px-4 py-3">
-                        {/* Acciones con icono y su nombre en el tooltip: entran en una fila
-                          sin ensanchar la tabla */}
-                        <div className="flex justify-end gap-1">
-                          {staff && r.status === "pending" && (
-                            <>
+                          {/* El aviso de cancelacion ya dice quien la cancelo */}
+                          {r.status === "cancelled" &&
+                            r.cancelledBy &&
+                            notice?.kind !== "cancelled" && (
+                              <p className="text-xs text-muted-foreground mt-1 max-w-48 whitespace-normal">
+                                {t("reservations.cancelledBy", { name: r.cancelledBy.name })}
+                              </p>
+                            )}
+                          {notice && <NoticeLine notice={notice} />}
+                        </td>
+                        <td className="px-4 py-3">
+                          {/* Acciones con icono y su nombre en el tooltip: entran en una fila
+                            sin ensanchar la tabla */}
+                          <div className="flex justify-end gap-1">
+                            {staff && r.status === "pending" && (
+                              <>
+                                <IconAction
+                                  label={t("reservations.action.approve")}
+                                  icon={CheckCircle}
+                                  variant="success"
+                                  disabled={busy}
+                                  onClick={() => approve(r.id)}
+                                />
+                                <IconAction
+                                  label={t("reservations.action.reject")}
+                                  icon={XCircle}
+                                  variant="destructive"
+                                  disabled={busy}
+                                  onClick={() => setRejecting(r)}
+                                />
+                              </>
+                            )}
+                            {staff && CHANGEABLE_RESERVATION_STATUSES.includes(r.status) && (
                               <IconAction
-                                label={t("reservations.action.approve")}
-                                icon={CheckCircle}
-                                variant="success"
+                                label={t("reservations.action.modify")}
+                                icon={CalendarClock}
                                 disabled={busy}
-                                onClick={() => approve(r.id)}
+                                onClick={() => setEditing(r)}
                               />
+                            )}
+                            {canCancel(r) && (
                               <IconAction
-                                label={t("reservations.action.reject")}
-                                icon={XCircle}
+                                label={t("reservations.action.cancel")}
+                                icon={Ban}
                                 variant="destructive"
                                 disabled={busy}
-                                onClick={() => setRejecting(r)}
+                                onClick={() => setCancelling(r)}
                               />
-                            </>
-                          )}
-                          {staff && CHANGEABLE_RESERVATION_STATUSES.includes(r.status) && (
-                            <IconAction
-                              label={t("reservations.action.modify")}
-                              icon={CalendarClock}
-                              disabled={busy}
-                              onClick={() => setEditing(r)}
-                            />
-                          )}
-                          {canCancel(r) && (
-                            <IconAction
-                              label={t("reservations.action.cancel")}
-                              icon={Ban}
-                              variant="destructive"
-                              disabled={busy}
-                              onClick={() => setCancelling(r)}
-                            />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TooltipProvider>
-        </div>
-      )}
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TooltipProvider>
+          </div>
+        )}
+      </SkeletonSwap>
 
       <Pagination
         page={current}

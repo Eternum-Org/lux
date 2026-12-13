@@ -1,3 +1,4 @@
+import type { Variants } from "motion/react";
 import type {
   TicketStatus,
   EquipmentStatus,
@@ -417,3 +418,20 @@ export const PAGE_TRANSITION = {
   exit: { opacity: 0, y: -10 },
   transition: SPRING_TRANSITION,
 };
+
+// Entrada en cascada reutilizable: el contenedor escalona a sus hijos (variantes "hidden" -> "show").
+// Con movimiento reducido no hay desplazamiento ni escalonado: todo aparece sin animar.
+export const STAGGER_STEP = 0.06;
+
+export function staggerVariants(reduceMotion: boolean | null): { container: Variants; item: Variants } {
+  if (reduceMotion) {
+    return {
+      container: { hidden: {}, show: {} },
+      item: { hidden: { opacity: 1, y: 0 }, show: { opacity: 1, y: 0 } },
+    };
+  }
+  return {
+    container: { hidden: {}, show: { transition: { staggerChildren: STAGGER_STEP, delayChildren: 0.04 } } },
+    item: { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: SPRING_TRANSITION } },
+  };
+}

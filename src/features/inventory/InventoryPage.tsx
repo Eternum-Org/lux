@@ -15,6 +15,7 @@ import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { OptionSelect } from "@/components/ui/option-select";
 import { STAFF_ROLES } from "@/lib/roles";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const PRODUCTS_QUERY = `
   query GetProducts($status: String, $locationId: ID) {
@@ -153,166 +154,172 @@ export function InventoryPage() {
         </TabsList>
 
         <TabsContent value="products">
-          {showProductsSkeleton ? (
-            <TableSkeleton rows={8} cols={6} />
-          ) : products.length === 0 ? (
-            <div className="text-center py-16 text-muted-foreground text-sm">
-              {t("inventory.emptyEquipment")}
-            </div>
-          ) : (
-            <div
-              className={cn(
-                "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
-                loadingProducts && "opacity-75 blur-xs pointer-events-none",
-              )}
-            >
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border">
-                    {(
-                      [
-                        "inventory.col.kindBrandModel",
-                        "inventory.col.serial",
-                        "label.status",
-                        "label.location",
-                        "inventory.col.components",
-                        "inventory.col.updated",
-                      ] as const
-                    ).map((h) => (
-                      <th
-                        key={h}
-                        className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                      >
-                        {t(h)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map((p) => {
-                    const statusConf = EQUIPMENT_STATUS_CONFIG[p.status];
-                    return (
+          <SkeletonSwap
+            loading={showProductsSkeleton}
+            skeleton={<TableSkeleton rows={8} cols={6} />}
+          >
+            {products.length === 0 ? (
+              <div className="text-center py-16 text-muted-foreground text-sm">
+                {t("inventory.emptyEquipment")}
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
+                  loadingProducts && "opacity-75 blur-xs pointer-events-none",
+                )}
+              >
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-border">
+                      {(
+                        [
+                          "inventory.col.kindBrandModel",
+                          "inventory.col.serial",
+                          "label.status",
+                          "label.location",
+                          "inventory.col.components",
+                          "inventory.col.updated",
+                        ] as const
+                      ).map((h) => (
+                        <th
+                          key={h}
+                          className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                        >
+                          {t(h)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {products.map((p) => {
+                      const statusConf = EQUIPMENT_STATUS_CONFIG[p.status];
+                      return (
+                        <tr
+                          key={p.id}
+                          className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
+                        >
+                          <td className="px-4 py-3">
+                            <Link
+                              to={`${ROUTES.INVENTORY}/${p.id}`}
+                              className="block py-1 hover:underline sm:py-0"
+                            >
+                              <p className="text-sm font-semibold text-foreground">
+                                {p.brand} {p.model}
+                              </p>
+                              <p className="text-xs text-muted-foreground font-medium">
+                                <span className="font-mono text-primary">{p.machineId}</span>
+                                {" · "}
+                                {equipmentKindLabel(p.kind)}
+                              </p>
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
+                            {p.serialNumber}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge color={statusConf.color} withDot>
+                              {statusConf.label}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
+                            {p.location}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
+                            {p.components.length}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted-foreground">
+                            {formatDate(p.updatedAt)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SkeletonSwap>
+        </TabsContent>
+
+        <TabsContent value="components">
+          <SkeletonSwap
+            loading={showComponentsSkeleton}
+            skeleton={<TableSkeleton rows={8} cols={6} />}
+          >
+            {components.length === 0 ? (
+              <div className="text-center py-16 text-muted-foreground text-sm">
+                {t("inventory.emptyComponents")}
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
+                  loadingComponents && "opacity-75 blur-xs pointer-events-none",
+                )}
+              >
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-border">
+                      {(
+                        [
+                          "inventory.col.component",
+                          "label.manufacturer",
+                          "inventory.col.serial",
+                          "inventory.col.factory",
+                          "inventory.col.working",
+                          "inventory.col.updated",
+                        ] as const
+                      ).map((h) => (
+                        <th
+                          key={h}
+                          className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                        >
+                          {t(h)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {components.map((c) => (
                       <tr
-                        key={p.id}
+                        key={c.id}
                         className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
                       >
                         <td className="px-4 py-3">
                           <Link
-                            to={`${ROUTES.INVENTORY}/${p.id}`}
+                            to={`${ROUTES.INVENTORY}/componente/${c.id}`}
                             className="block py-1 hover:underline sm:py-0"
                           >
-                            <p className="text-sm font-semibold text-foreground">
-                              {p.brand} {p.model}
-                            </p>
-                            <p className="text-xs text-muted-foreground font-medium">
-                              <span className="font-mono text-primary">{p.machineId}</span>
-                              {" · "}
-                              {equipmentKindLabel(p.kind)}
-                            </p>
+                            <p className="text-sm font-semibold text-foreground">{c.name}</p>
+                            <p className="text-xs text-muted-foreground font-medium">{c.model}</p>
                           </Link>
                         </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
+                          {c.manufacturer}
+                        </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
-                          {p.serialNumber}
+                          {c.serialNumber}
                         </td>
                         <td className="px-4 py-3">
-                          <Badge color={statusConf.color} withDot>
-                            {statusConf.label}
+                          <Badge color={c.isFactory ? "success" : "muted"} withDot={c.isFactory}>
+                            {c.isFactory ? t("common.yes") : t("common.no")}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
-                          {p.location}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
-                          {p.components.length}
+                        <td className="px-4 py-3">
+                          <Badge color={c.isWorking ? "success" : "destructive"} withDot>
+                            {c.isWorking ? t("common.yes") : t("common.no")}
+                          </Badge>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">
-                          {formatDate(p.updatedAt)}
+                          {formatDate(c.updatedAt)}
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="components">
-          {showComponentsSkeleton ? (
-            <TableSkeleton rows={8} cols={6} />
-          ) : components.length === 0 ? (
-            <div className="text-center py-16 text-muted-foreground text-sm">
-              {t("inventory.emptyComponents")}
-            </div>
-          ) : (
-            <div
-              className={cn(
-                "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
-                loadingComponents && "opacity-75 blur-xs pointer-events-none",
-              )}
-            >
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border">
-                    {(
-                      [
-                        "inventory.col.component",
-                        "label.manufacturer",
-                        "inventory.col.serial",
-                        "inventory.col.factory",
-                        "inventory.col.working",
-                        "inventory.col.updated",
-                      ] as const
-                    ).map((h) => (
-                      <th
-                        key={h}
-                        className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                      >
-                        {t(h)}
-                      </th>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {components.map((c) => (
-                    <tr
-                      key={c.id}
-                      className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
-                    >
-                      <td className="px-4 py-3">
-                        <Link
-                          to={`${ROUTES.INVENTORY}/componente/${c.id}`}
-                          className="block py-1 hover:underline sm:py-0"
-                        >
-                          <p className="text-sm font-semibold text-foreground">{c.name}</p>
-                          <p className="text-xs text-muted-foreground font-medium">{c.model}</p>
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
-                        {c.manufacturer}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
-                        {c.serialNumber}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge color={c.isFactory ? "success" : "muted"} withDot={c.isFactory}>
-                          {c.isFactory ? t("common.yes") : t("common.no")}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge color={c.isWorking ? "success" : "destructive"} withDot>
-                          {c.isWorking ? t("common.yes") : t("common.no")}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {formatDate(c.updatedAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SkeletonSwap>
         </TabsContent>
       </Tabs>
     </div>

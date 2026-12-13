@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Zap } from "lucide-react";
+import { LuxLogo } from "@/components/brand/LuxLogo";
 import { ROUTES } from "@/lib/constants";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/hooks/useI18n";
@@ -30,9 +30,8 @@ export function Splash() {
           initial={{ rotate: -10 }}
           animate={{ rotate: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 20 }}
-          className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary shadow-[0_24px_48px_rgba(0,122,255,0.3)]"
         >
-          <Zap className="h-10 w-10 text-white" />
+          <LuxLogo variant="mark" className="h-24" />
         </motion.div>
 
         <motion.div

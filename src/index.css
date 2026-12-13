@@ -121,6 +121,9 @@
   --info: rgb(0, 122, 255);
   --info-bg: rgba(0, 122, 255, 0.12);
   --info-border: rgba(0, 122, 255, 0.2);
+
+  /* Velo de los dialogos: siempre oscuro, mas denso sobre fondos oscuros */
+  --overlay: rgba(15, 23, 41, 0.4);
 }
 
 .dark {
@@ -179,6 +182,8 @@
   --warning-border: rgba(255, 159, 10, 0.25);
   --info-bg: rgba(0, 122, 255, 0.15);
   --info-border: rgba(0, 122, 255, 0.25);
+
+  --overlay: rgba(2, 6, 14, 0.7);
 }
 
 /* Tipografias. Viven en @theme (una sola vez, sin auto-referencias) para que
@@ -211,6 +216,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -336,9 +342,11 @@ html[data-font-size="xl"] {
 /* High contrast */
 html[data-contrast="high"] {
   --border: rgba(0, 0, 0, 0.3);
+  --overlay: rgba(0, 0, 0, 0.65);
 }
 html.dark[data-contrast="high"] {
   --border: rgba(255, 255, 255, 0.3);
+  --overlay: rgba(0, 0, 0, 0.85);
 }
 
 /* Glass utilities — single variants; CSS vars handle light/dark automatically */
@@ -445,6 +453,14 @@ html.dark[data-contrast="high"] {
   table th,
   table td {
     white-space: nowrap;
+  }
+
+  /* Cifras de ancho fijo en tablas, fechas y listas de datos: al cargar los
+     valores o cambiar un numero, el texto no se corre ni cambia de ancho. */
+  table,
+  time,
+  dd {
+    font-variant-numeric: tabular-nums;
   }
   body {
     @apply bg-background text-foreground;

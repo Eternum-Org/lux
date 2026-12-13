@@ -177,13 +177,26 @@ export const ROUTES: RouteSpec[] = [
   // Mobile (#98). El escaneo y las notas aceptan el cuerpo como `input`; las notas
   // son privadas de quien las escribe.
   { method: "POST", path: "/scans", operation: "recordScan", created: true },
-  { method: "GET", path: "/products/:productId/notes", operation: "myEquipmentNotes" },
+  { method: "GET", path: "/products/:id/notes", operation: "myEquipmentNotes", paramAliases: { productId: "id" } },
   { method: "POST", path: "/equipment-notes", operation: "upsertEquipmentNote", created: true },
   {
     method: "DELETE",
     path: "/equipment-notes/:id",
     operation: "deleteEquipmentNote",
     flagData: deleted,
+  },
+
+  // Horarios de clase (#100). teacher-in-charge: docente a cargo del lugar en `?at=`
+  // (ISO; por defecto ahora).
+  { method: "GET", path: "/class-schedules", operation: "classSchedules" },
+  { method: "POST", path: "/class-schedules", operation: "createClassSchedule", created: true },
+  { method: "PUT", path: "/class-schedules/:id", operation: "updateClassSchedule" },
+  { method: "DELETE", path: "/class-schedules/:id", operation: "deleteClassSchedule", flagData: deleted },
+  {
+    method: "GET",
+    path: "/locations/:id/teacher-in-charge",
+    operation: "teacherInCharge",
+    paramAliases: { locationId: "id" },
   },
 
   { method: "GET", path: "/incident-templates", operation: "incidentTemplates" },
@@ -214,7 +227,12 @@ export const ROUTES: RouteSpec[] = [
   { method: "PUT", path: "/checklist-templates/:id/approve", operation: "approveChecklistTemplate" },
   { method: "PUT", path: "/checklist-templates/:id/reject", operation: "rejectChecklistTemplate" },
   { method: "PUT", path: "/checklist-templates/:id/retire", operation: "retireChecklistTemplate" },
-  { method: "GET", path: "/locations/:locationId/checklist", operation: "resolvedChecklist" },
+  {
+    method: "GET",
+    path: "/locations/:id/checklist",
+    operation: "resolvedChecklist",
+    paramAliases: { locationId: "id" },
+  },
   { method: "GET", path: "/room-preparations", operation: "roomPreparations" },
   { method: "GET", path: "/room-preparations/:id", operation: "roomPreparation" },
   {
@@ -227,8 +245,9 @@ export const ROUTES: RouteSpec[] = [
   { method: "PUT", path: "/room-preparations/:id/claim", operation: "claimRoomPreparation" },
   {
     method: "PUT",
-    path: "/room-preparations/:preparationId/items/:itemKey",
+    path: "/room-preparations/:id/items/:itemKey",
     operation: "toggleChecklistItem",
+    paramAliases: { preparationId: "id" },
   },
   { method: "PUT", path: "/room-preparations/:id/complete", operation: "completeRoomPreparation" },
   { method: "PUT", path: "/room-preparations/:id/cancel", operation: "cancelRoomPreparation" },

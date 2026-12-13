@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { OptionSelect } from "@/components/ui/option-select";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const CREATE_LOCATION_MUTATION = `
   mutation CreateLocation($input: LocationInput!) { createLocation(input: $input) { id } }
@@ -118,99 +119,102 @@ export function LocationsPage() {
 
       {error && <ErrorAlert>{t("common.error", { error })}</ErrorAlert>}
 
-      {isLoading && locations.length === 0 ? (
-        <TableSkeleton rows={4} cols={5} />
-      ) : locations.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground text-sm">
-          {t("locations.empty")}
-        </div>
-      ) : visible.length === 0 ? (
-        <div className="text-center py-16 space-y-3">
-          <p className="text-muted-foreground text-sm">{t("locations.emptyFiltered")}</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSearch("");
-              setKindFilter("");
-            }}
+      <SkeletonSwap
+        loading={isLoading && locations.length === 0}
+        skeleton={<TableSkeleton rows={4} cols={5} />}
+      >
+        {locations.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground text-sm">
+            {t("locations.empty")}
+          </div>
+        ) : visible.length === 0 ? (
+          <div className="text-center py-16 space-y-3">
+            <p className="text-muted-foreground text-sm">{t("locations.emptyFiltered")}</p>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setKindFilter("");
+              }}
+            >
+              {t("locations.clearFilters")}
+            </Button>
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300",
+              isLoading && "opacity-75 pointer-events-none",
+            )}
           >
-            {t("locations.clearFilters")}
-          </Button>
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300",
-            isLoading && "opacity-75 pointer-events-none",
-          )}
-        >
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                {[
-                  t("locations.col.code"),
-                  t("label.name"),
-                  t("label.type"),
-                  t("locations.col.equipment"),
-                  t("locations.col.updated"),
-                  "",
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((l) => (
-                <tr
-                  key={l.id}
-                  className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
-                >
-                  <td className="px-4 py-3 font-mono text-sm font-semibold text-primary">
-                    {l.code}
-                  </td>
-                  <td className="px-4 py-3 text-sm font-semibold text-foreground">
-                    <span className="inline-flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                      {l.name}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">
-                    {LOCATION_KIND_LABELS[l.kind]}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">{l.productCount}</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {formatDate(l.updatedAt)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setEditing(l)}>
-                        <Pencil className="h-3.5 w-3.5" />
-                        {t("common.edit")}
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => setDeleting(l)}
-                        disabled={l.productCount > 0}
-                        title={l.productCount > 0 ? t("locations.deleteBlocked") : undefined}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        {t("common.delete")}
-                      </Button>
-                    </div>
-                  </td>
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  {[
+                    t("locations.col.code"),
+                    t("label.name"),
+                    t("label.type"),
+                    t("locations.col.equipment"),
+                    t("locations.col.updated"),
+                    "",
+                  ].map((h) => (
+                    <th
+                      key={h}
+                      className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                    >
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {visible.map((l) => (
+                  <tr
+                    key={l.id}
+                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
+                  >
+                    <td className="px-4 py-3 font-mono text-sm font-semibold text-primary">
+                      {l.code}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-semibold text-foreground">
+                      <span className="inline-flex items-center gap-2">
+                        <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                        {l.name}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {LOCATION_KIND_LABELS[l.kind]}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">{l.productCount}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {formatDate(l.updatedAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(l)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          {t("common.edit")}
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setDeleting(l)}
+                          disabled={l.productCount > 0}
+                          title={l.productCount > 0 ? t("locations.deleteBlocked") : undefined}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {t("common.delete")}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SkeletonSwap>
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-w-md">

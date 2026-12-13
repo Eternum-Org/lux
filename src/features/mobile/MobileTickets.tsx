@@ -21,6 +21,7 @@ import { DetailRow } from "@/components/ui/detail-row";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MOBILE_TICKETS_QUERY, MOBILE_TICKET_QUERY } from "./queries";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 type StaffView = "mine" | "open";
 
@@ -82,55 +83,60 @@ export function MobileTickets() {
 
       {error && <ErrorAlert>{t("common.error", { error })}</ErrorAlert>}
 
-      {isLoading && !data ? (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-2xl" />
-          ))}
-        </div>
-      ) : tickets.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">{t("tickets.empty")}</p>
-      ) : (
-        <ul className="space-y-2">
-          {tickets.map((tk) => {
-            const status = TICKET_STATUS_CONFIG[tk.status];
-            return (
-              <li key={tk.id}>
-                <Link
-                  to={`${ROUTES.MOBILE_TICKETS}/${tk.id}`}
-                  className="flex min-h-11 items-center gap-3 rounded-2xl border border-border/70 bg-card/60 p-3 active:bg-muted/60"
-                >
-                  <span className="min-w-0 flex-1 space-y-1.5">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs text-muted-foreground">{tk.id}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDate(tk.createdAt)}
+      <SkeletonSwap
+        loading={isLoading && !data}
+        skeleton={
+          <div className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-20 w-full rounded-2xl" />
+            ))}
+          </div>
+        }
+      >
+        {tickets.length === 0 ? (
+          <p className="py-12 text-center text-sm text-muted-foreground">{t("tickets.empty")}</p>
+        ) : (
+          <ul className="space-y-2">
+            {tickets.map((tk) => {
+              const status = TICKET_STATUS_CONFIG[tk.status];
+              return (
+                <li key={tk.id}>
+                  <Link
+                    to={`${ROUTES.MOBILE_TICKETS}/${tk.id}`}
+                    className="flex min-h-11 items-center gap-3 rounded-2xl border border-border/70 bg-card/60 p-3 active:bg-muted/60"
+                  >
+                    <span className="min-w-0 flex-1 space-y-1.5">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs text-muted-foreground">{tk.id}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDate(tk.createdAt)}
+                        </span>
+                      </span>
+                      <span className="block text-sm font-semibold text-foreground">
+                        {truncate(tk.title, 60)}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <Badge color={status.color} withDot>
+                          {status.label}
+                        </Badge>
+                        <Badge color={TICKET_PRIORITY_CONFIG[tk.priority].color}>
+                          {TICKET_PRIORITY_CONFIG[tk.priority].label}
+                        </Badge>
+                        {tk.equipment && (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {tk.equipment.machineId}
+                          </span>
+                        )}
                       </span>
                     </span>
-                    <span className="block text-sm font-semibold text-foreground">
-                      {truncate(tk.title, 60)}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <Badge color={status.color} withDot>
-                        {status.label}
-                      </Badge>
-                      <Badge color={TICKET_PRIORITY_CONFIG[tk.priority].color}>
-                        {TICKET_PRIORITY_CONFIG[tk.priority].label}
-                      </Badge>
-                      {tk.equipment && (
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {tk.equipment.machineId}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SkeletonSwap>
     </div>
   );
 }

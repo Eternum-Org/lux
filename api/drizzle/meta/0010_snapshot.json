@@ -1,5 +1,5 @@
 {
-  "id": "bd0f987b-447c-4028-9f6c-c4890226cfc1",
+  "id": "576850d6-e4a6-4d86-b6b3-2e7834eca3e6",
   "prevId": "10196bec-357a-4e48-ac05-72eee1f78745",
   "version": "7",
   "dialect": "postgresql",
@@ -65,8 +65,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.checklist_templates": {
-      "name": "checklist_templates",
+    "public.class_schedules": {
+      "name": "class_schedules",
       "schema": "",
       "columns": {
         "id": {
@@ -75,52 +75,44 @@
           "primaryKey": true,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "location_kind": {
-          "name": "location_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "location_id": {
           "name": "location_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "items": {
-          "name": "items",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "author_id": {
-          "name": "author_id",
+        "teacher_id": {
+          "name": "teacher_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "approved_by_id": {
-          "name": "approved_by_id",
+        "weekday": {
+          "name": "weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "approved_at": {
-          "name": "approved_at",
+        "student_group": {
+          "name": "student_group",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -136,20 +128,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "checklist_templates_kind_idx": {
-          "name": "checklist_templates_kind_idx",
+        "class_schedules_location_idx": {
+          "name": "class_schedules_location_idx",
           "columns": [
             {
-              "expression": "location_kind",
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "weekday",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -160,11 +152,11 @@
           "method": "btree",
           "with": {}
         },
-        "checklist_templates_location_idx": {
-          "name": "checklist_templates_location_idx",
+        "class_schedules_teacher_idx": {
+          "name": "class_schedules_teacher_idx",
           "columns": [
             {
-              "expression": "location_id",
+              "expression": "teacher_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -177,9 +169,9 @@
         }
       },
       "foreignKeys": {
-        "checklist_templates_location_id_locations_id_fk": {
-          "name": "checklist_templates_location_id_locations_id_fk",
-          "tableFrom": "checklist_templates",
+        "class_schedules_location_id_locations_id_fk": {
+          "name": "class_schedules_location_id_locations_id_fk",
+          "tableFrom": "class_schedules",
           "tableTo": "locations",
           "columnsFrom": [
             "location_id"
@@ -190,25 +182,12 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "checklist_templates_author_id_users_id_fk": {
-          "name": "checklist_templates_author_id_users_id_fk",
-          "tableFrom": "checklist_templates",
+        "class_schedules_teacher_id_users_id_fk": {
+          "name": "class_schedules_teacher_id_users_id_fk",
+          "tableFrom": "class_schedules",
           "tableTo": "users",
           "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "checklist_templates_approved_by_id_users_id_fk": {
-          "name": "checklist_templates_approved_by_id_users_id_fk",
-          "tableFrom": "checklist_templates",
-          "tableTo": "users",
-          "columnsFrom": [
-            "approved_by_id"
+            "teacher_id"
           ],
           "columnsTo": [
             "id"
@@ -221,21 +200,13 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "checklist_templates_status_check": {
-          "name": "checklist_templates_status_check",
-          "value": "\"checklist_templates\".\"status\" in ('draft', 'testing', 'approved', 'retired')"
+        "class_schedules_weekday_check": {
+          "name": "class_schedules_weekday_check",
+          "value": "\"class_schedules\".\"weekday\" between 1 and 7"
         },
-        "checklist_templates_kind_check": {
-          "name": "checklist_templates_kind_check",
-          "value": "\"checklist_templates\".\"location_kind\" is null or \"checklist_templates\".\"location_kind\" in ('laboratory', 'classroom', 'administration', 'special', 'other')"
-        },
-        "checklist_templates_scope_check": {
-          "name": "checklist_templates_scope_check",
-          "value": "(\"checklist_templates\".\"location_kind\" is null) <> (\"checklist_templates\".\"location_id\" is null)"
-        },
-        "checklist_templates_items_check": {
-          "name": "checklist_templates_items_check",
-          "value": "jsonb_typeof(\"checklist_templates\".\"items\") = 'array'"
+        "class_schedules_time_check": {
+          "name": "class_schedules_time_check",
+          "value": "\"class_schedules\".\"start_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and \"class_schedules\".\"end_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and \"class_schedules\".\"start_time\" < \"class_schedules\".\"end_time\""
         }
       },
       "isRLSEnabled": false
@@ -1884,353 +1855,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.room_preparation_checks": {
-      "name": "room_preparation_checks",
-      "schema": "",
-      "columns": {
-        "preparation_id": {
-          "name": "preparation_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_key": {
-          "name": "item_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checked_by_id": {
-          "name": "checked_by_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "room_preparation_checks_preparation_id_room_preparations_id_fk": {
-          "name": "room_preparation_checks_preparation_id_room_preparations_id_fk",
-          "tableFrom": "room_preparation_checks",
-          "tableTo": "room_preparations",
-          "columnsFrom": [
-            "preparation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "room_preparation_checks_checked_by_id_users_id_fk": {
-          "name": "room_preparation_checks_checked_by_id_users_id_fk",
-          "tableFrom": "room_preparation_checks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "checked_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "room_preparation_checks_preparation_id_item_key_pk": {
-          "name": "room_preparation_checks_preparation_id_item_key_pk",
-          "columns": [
-            "preparation_id",
-            "item_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.room_preparations": {
-      "name": "room_preparations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "location_id": {
-          "name": "location_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "service_request_id": {
-          "name": "service_request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "template_id": {
-          "name": "template_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "items": {
-          "name": "items",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "assigned_to_id": {
-          "name": "assigned_to_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "due_at": {
-          "name": "due_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "enforce_required": {
-          "name": "enforce_required",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "responsibility_ack_by_id": {
-          "name": "responsibility_ack_by_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "responsibility_ack_at": {
-          "name": "responsibility_ack_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_by_id": {
-          "name": "completed_by_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "room_preparations_location_idx": {
-          "name": "room_preparations_location_idx",
-          "columns": [
-            {
-              "expression": "location_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "room_preparations_assigned_idx": {
-          "name": "room_preparations_assigned_idx",
-          "columns": [
-            {
-              "expression": "assigned_to_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "room_preparations_status_idx": {
-          "name": "room_preparations_status_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "room_preparations_location_id_locations_id_fk": {
-          "name": "room_preparations_location_id_locations_id_fk",
-          "tableFrom": "room_preparations",
-          "tableTo": "locations",
-          "columnsFrom": [
-            "location_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "room_preparations_service_request_id_service_requests_id_fk": {
-          "name": "room_preparations_service_request_id_service_requests_id_fk",
-          "tableFrom": "room_preparations",
-          "tableTo": "service_requests",
-          "columnsFrom": [
-            "service_request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "room_preparations_template_id_checklist_templates_id_fk": {
-          "name": "room_preparations_template_id_checklist_templates_id_fk",
-          "tableFrom": "room_preparations",
-          "tableTo": "checklist_templates",
-          "columnsFrom": [
-            "template_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "room_preparations_assigned_to_id_users_id_fk": {
-          "name": "room_preparations_assigned_to_id_users_id_fk",
-          "tableFrom": "room_preparations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "assigned_to_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "room_preparations_created_by_id_users_id_fk": {
-          "name": "room_preparations_created_by_id_users_id_fk",
-          "tableFrom": "room_preparations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "room_preparations_responsibility_ack_by_id_users_id_fk": {
-          "name": "room_preparations_responsibility_ack_by_id_users_id_fk",
-          "tableFrom": "room_preparations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "responsibility_ack_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "room_preparations_completed_by_id_users_id_fk": {
-          "name": "room_preparations_completed_by_id_users_id_fk",
-          "tableFrom": "room_preparations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "completed_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "room_preparations_status_check": {
-          "name": "room_preparations_status_check",
-          "value": "\"room_preparations\".\"status\" in ('pending', 'in_progress', 'completed', 'cancelled')"
-        },
-        "room_preparations_items_check": {
-          "name": "room_preparations_items_check",
-          "value": "jsonb_typeof(\"room_preparations\".\"items\") = 'array'"
-        },
-        "room_preparations_ack_check": {
-          "name": "room_preparations_ack_check",
-          "value": "\"room_preparations\".\"enforce_required\" or (\"room_preparations\".\"responsibility_ack_by_id\" is not null and \"room_preparations\".\"responsibility_ack_at\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.scan_events": {
       "name": "scan_events",
       "schema": "",
@@ -2409,12 +2033,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "location_id": {
-          "name": "location_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "software_name": {
           "name": "software_name",
           "type": "text",
@@ -2467,21 +2085,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "services_location_idx": {
-          "name": "services_location_idx",
-          "columns": [
-            {
-              "expression": "location_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -2504,19 +2107,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "assigned_to_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "service_requests_location_id_locations_id_fk": {
-          "name": "service_requests_location_id_locations_id_fk",
-          "tableFrom": "service_requests",
-          "tableTo": "locations",
-          "columnsFrom": [
-            "location_id"
           ],
           "columnsTo": [
             "id"
@@ -2892,6 +2482,13 @@
           "notNull": true,
           "default": true
         },
+        "is_teacher": {
+          "name": "is_teacher",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "student_group": {
           "name": "student_group",
           "type": "text",
@@ -2988,6 +2585,10 @@
         "users_student_info_check": {
           "name": "users_student_info_check",
           "value": "\"users\".\"role\" = 'solicitante' or (\"users\".\"student_group\" is null and \"users\".\"student_shift\" is null and \"users\".\"student_subjects\" = '[]'::jsonb)"
+        },
+        "users_teacher_role_check": {
+          "name": "users_teacher_role_check",
+          "value": "not \"users\".\"is_teacher\" or \"users\".\"role\" = 'solicitante'"
         }
       },
       "isRLSEnabled": false

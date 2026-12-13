@@ -68,6 +68,7 @@ CREATE INDEX "room_preparations_location_idx" ON "room_preparations" USING btree
 CREATE INDEX "room_preparations_assigned_idx" ON "room_preparations" USING btree ("assigned_to_id");--> statement-breakpoint
 CREATE INDEX "room_preparations_status_idx" ON "room_preparations" USING btree ("status");--> statement-breakpoint
 ALTER TABLE "service_requests" ADD CONSTRAINT "service_requests_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "services_location_idx" ON "service_requests" USING btree ("location_id");--> statement-breakpoint
+CREATE INDEX "services_location_idx" ON "service_requests" USING btree ("location_id");
+--> statement-breakpoint
 -- Solicitudes existentes: la sala sale del numero de laboratorio cargado como texto
 UPDATE "service_requests" SET "location_id" = "locations"."id" FROM "locations" WHERE "service_requests"."location_id" IS NULL AND "service_requests"."lab_number" IS NOT NULL AND "locations"."kind" = 'laboratory' AND "locations"."deleted_at" IS NULL AND "locations"."number"::text = trim("service_requests"."lab_number");

@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const COMMENTS_QUERY = `
   query GetComments($entityType: String!, $entityId: ID!) {
@@ -94,51 +95,58 @@ export function CommentThread({ entityType, entityId, fill = false }: CommentThr
         </CardTitle>
       </CardHeader>
       <CardContent className={cn("space-y-4", fill && "flex-1 min-h-0 flex flex-col")}>
-        {isLoading && !data ? (
-          <div className="space-y-2">
-            {["a", "b"].map((k) => (
-              <div key={k} className="h-14 rounded-xl bg-muted/50 animate-pulse" />
-            ))}
-          </div>
-        ) : error ? (
-          <p className="text-sm text-destructive">{t("comments.loadFailed", { error })}</p>
-        ) : comments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("comments.empty")}</p>
-        ) : (
-          <ol
-            ref={listRef}
-            className={cn("space-y-2", fill && "flex-1 min-h-0 overflow-y-auto pr-1")}
-            aria-label={t("comments.label")}
-          >
-            {comments.map((c) => {
-              const mine = c.author.id === user?.id;
-              return (
-                <li
-                  key={c.id}
-                  className={cn(
-                    "rounded-xl border p-3 space-y-1",
-                    mine ? "border-primary/20 bg-primary/5" : "border-border/70",
-                  )}
-                >
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold text-foreground">
-                      {mine ? t("comments.you") : c.author.name}
-                    </span>
-                    {isStaff(c.author.role) && (
-                      <Badge color="info">{ROLE_LABELS[c.author.role]}</Badge>
+        <SkeletonSwap
+          loading={isLoading && !data}
+          className={fill ? "flex min-h-0 flex-1 flex-col" : undefined}
+          contentClassName={fill ? "flex min-h-0 flex-1 flex-col" : undefined}
+          skeleton={
+            <div className="space-y-2">
+              {["a", "b"].map((k) => (
+                <div key={k} className="h-14 rounded-xl bg-muted/50 animate-pulse" />
+              ))}
+            </div>
+          }
+        >
+          {error ? (
+            <p className="text-sm text-destructive">{t("comments.loadFailed", { error })}</p>
+          ) : comments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("comments.empty")}</p>
+          ) : (
+            <ol
+              ref={listRef}
+              className={cn("space-y-2", fill && "flex-1 min-h-0 overflow-y-auto pr-1")}
+              aria-label={t("comments.label")}
+            >
+              {comments.map((c) => {
+                const mine = c.author.id === user?.id;
+                return (
+                  <li
+                    key={c.id}
+                    className={cn(
+                      "rounded-xl border p-3 space-y-1",
+                      mine ? "border-primary/20 bg-primary/5" : "border-border/70",
                     )}
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTime(c.createdAt)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-foreground whitespace-pre-line break-words">
-                    {c.body}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
-        )}
+                  >
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-foreground">
+                        {mine ? t("comments.you") : c.author.name}
+                      </span>
+                      {isStaff(c.author.role) && (
+                        <Badge color="info">{ROLE_LABELS[c.author.role]}</Badge>
+                      )}
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(c.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-foreground whitespace-pre-line break-words">
+                      {c.body}
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </SkeletonSwap>
 
         <form onSubmit={handleSubmit} className={cn("space-y-2", fill && "mt-auto")}>
           <Textarea

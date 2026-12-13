@@ -112,7 +112,7 @@ export function EquipmentHistory({
                   {entry.ticket.diagnosis && ` · ${entry.ticket.diagnosis}`}
                 </p>
               </div>
-              <span className="text-xs text-muted-foreground shrink-0">
+              <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                 {formatDate(entry.date)}
               </span>
             </li>
@@ -139,7 +139,7 @@ export function EquipmentHistory({
                   {entry.loan.rejectionReason && ` · ${entry.loan.rejectionReason}`}
                 </p>
               </div>
-              <span className="text-xs text-muted-foreground shrink-0">
+              <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                 {formatDate(entry.date)}
               </span>
             </li>

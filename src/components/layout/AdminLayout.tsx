@@ -5,7 +5,6 @@ import {
   Shield,
   ActivitySquare,
   ArrowLeft,
-  Zap,
   BarChart3,
   Bug,
   ClipboardList,
@@ -14,6 +13,7 @@ import {
   HelpCircle,
   LogOut,
 } from "lucide-react";
+import { LuxLogo } from "@/components/brand/LuxLogo";
 import { cn, initials } from "@/lib/utils";
 import { ROUTES } from "@/lib/constants";
 import { MobileLayout } from "./MobileLayout";
@@ -74,9 +74,7 @@ function DesktopAdminLayout() {
       {/* El menu lateral solo desde md: en el telefono le dejaba ~150px al contenido */}
       <aside className="hidden md:flex w-56 flex-col glass-sidebar">
         <div className="flex items-center gap-2 p-4 h-14">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-destructive">
-            <Zap className="h-4 w-4 text-destructive-foreground" />
-          </div>
+          <LuxLogo variant="mark" className="h-7" alt="" />
           <div>
             <span className="text-xs font-semibold text-sidebar-foreground block leading-none">
               {t("admin.brand")}

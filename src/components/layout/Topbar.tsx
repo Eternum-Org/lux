@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Compass, HelpCircle, LogOut, Settings, Shield, Zap } from "lucide-react";
+import { Compass, HelpCircle, LogOut, Settings, Shield } from "lucide-react";
+import { LuxLogo } from "@/components/brand/LuxLogo";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/hooks/useI18n";
 import { useOnboarding } from "@/hooks/useOnboarding";
@@ -35,12 +36,7 @@ export function Topbar() {
     <header className="sticky top-2 mx-3 my-2 flex h-14 items-center justify-between rounded-full px-3 glass-topbar sm:top-4 sm:mx-5 sm:my-3 sm:px-6">
       {/* En el telefono el menu lateral no esta: la marca hace de referencia */}
       <div className="flex items-center gap-2 md:hidden">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-          <Zap className="h-4 w-4 text-primary-foreground" />
-        </div>
-        <span className="text-sm font-semibold tracking-tight text-foreground">
-          {t("app.name")}
-        </span>
+        <LuxLogo variant="full" className="h-7" alt={t("app.name")} />
       </div>
       <div className="hidden md:block" />
       <div className="flex items-center gap-1 sm:gap-3">
