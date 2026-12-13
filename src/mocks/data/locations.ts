@@ -20,3 +20,10 @@ export const mockLocations: Location[] = [
   { id: "loc-6", kind: "special", number: 1, name: "Dirección", code: "E1", ...base },
   { id: "loc-7", kind: "special", number: 2, name: "Adscripciones", code: "E2", ...base },
 ];
+
+// Sala a la que apunta un numero de laboratorio (labNumber de las solicitudes).
+// Sin sala con ese numero, null: la solicitud sigue existiendo, sin ubicacion
+export function labRoom(labNumber: string | null): { locationId: string | null; location: Location | null } {
+  const location = mockLocations.find((l) => l.kind === "laboratory" && String(l.number) === labNumber) ?? null;
+  return { locationId: location?.id ?? null, location };
+}

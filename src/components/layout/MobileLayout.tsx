@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, useLocation, useNavigate, useOutlet } from "re
 import {
   AlertTriangle,
   CloudUpload,
+  DoorOpen,
   LogOut,
   QrCode,
   Ticket,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROUTES, isMobilePath } from "@/lib/constants";
+import { STAFF_ROLES } from "@/lib/roles";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/hooks/useI18n";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -27,10 +29,11 @@ interface MobileTab {
   labelKey: MessageKey;
   /** Rutas que mantienen la pestana marcada (flujos que salen de ella) */
   also?: string[];
+  /** Solo para el personal del area (como el escaneo) */
+  staffOnly?: boolean;
 }
 
 // Las pestanas son una lista: la barra reparte el ancho entre las que haya.
-// Aca entra "Salas" (#99) cuando exista, sin tocar el resto.
 const TABS: MobileTab[] = [
   { to: ROUTES.MOBILE_TICKETS, icon: Ticket, labelKey: "mobile.tab.tickets" },
   {
@@ -39,6 +42,7 @@ const TABS: MobileTab[] = [
     labelKey: "mobile.tab.scan",
     also: [ROUTES.MOBILE_INCIDENT, ROUTES.MOBILE_NEW_EQUIPMENT],
   },
+  { to: ROUTES.MOBILE_ROOMS, icon: DoorOpen, labelKey: "mobile.tab.rooms", staffOnly: true },
   { to: ROUTES.MOBILE_LOAN, icon: BookOpen, labelKey: "mobile.tab.loan" },
 ];
 
@@ -47,10 +51,10 @@ function inside(pathname: string, base: string): boolean {
 }
 
 // Layout propio del telefono (< 768px): barra minima arriba, pestanas abajo. En
-// el telefono solo existen tickets, escaneo y prestamos; cualquier otra ruta
+// el telefono solo existen tickets, escaneo, salas (staff) y prestamos; cualquier otra ruta
 // vuelve al inicio movil.
 export function MobileLayout() {
-  const { logout } = useAuth();
+  const { logout, hasRole } = useAuth();
   const { t } = useI18n();
   const { trigger } = useHaptics();
   const navigate = useNavigate();
@@ -58,6 +62,7 @@ export function MobileLayout() {
   const outlet = useOutlet();
   const online = useOnline();
   const { pending, failed, retry, discardFailed } = useOutbox();
+  const tabs = TABS.filter((tab) => !tab.staffOnly || hasRole(...STAFF_ROLES));
 
   // Reintenta la cola offline: al montar, al volver la conexion y a la pestana
   useEffect(() => startOutbox(), []);
@@ -142,7 +147,7 @@ export function MobileLayout() {
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div className="grid h-16 auto-cols-fr grid-flow-col">
-          {TABS.map(({ to, icon: Icon, labelKey, also }) => {
+          {tabs.map(({ to, icon: Icon, labelKey, also }) => {
             const active = [to, ...(also ?? [])].some((base) => inside(pathname, base));
             return (
               <NavLink

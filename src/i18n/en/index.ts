@@ -18,6 +18,7 @@ import { onboarding } from "./onboarding";
 import { help } from "./help";
 import { validation } from "./validation";
 import { mobile } from "./mobile";
+import { rooms } from "./rooms";
 
 // Ingles: tiene que tener exactamente las claves del espanol
 export const en: Record<MessageKey, string> = {
@@ -40,4 +41,5 @@ export const en: Record<MessageKey, string> = {
   ...help,
   ...validation,
   ...mobile,
+  ...rooms,
 };

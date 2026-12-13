@@ -275,6 +275,8 @@ export async function loadState(): Promise<State> {
     assignedTo: userById(row.assignedToId),
     description: row.description,
     labNumber: row.labNumber,
+    locationId: row.locationId,
+    location: row.locationId ? (locationsById.get(row.locationId) ?? null) : null,
     softwareName: row.softwareName,
     equipmentId: row.equipmentId,
     resolutionText: row.resolutionText,

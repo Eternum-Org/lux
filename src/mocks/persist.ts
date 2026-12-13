@@ -10,6 +10,8 @@ import { mockServices } from "./data/services";
 import { mockNotices, mockPendingSeen } from "./data/notices";
 import { mockErrorReports } from "./data/errors";
 import { mockIncidentTemplates } from "./data/incident-templates";
+import { mockChecklistTemplates } from "./data/checklist-templates";
+import { mockRoomPreparations } from "./data/room-preparations";
 import { mockEquipmentNotes } from "./data/equipment-notes";
 import { mockScanEvents } from "./data/scan-events";
 import { mockClientKeys } from "./data/client-keys";
@@ -22,7 +24,7 @@ import { mockActivityLogs } from "./generators";
 // Subir VERSION cuando cambien los datos de ejemplo o su forma: lo guardado con
 // otra version se descarta y se arranca de cero.
 const STORAGE_KEY = "lux_mock_data";
-const VERSION = 6;
+const VERSION = 7;
 
 const ARRAYS = {
   users: mockUsers,
@@ -42,6 +44,8 @@ const ARRAYS = {
   scanEvents: mockScanEvents,
   equipmentNotes: mockEquipmentNotes,
   incidentTemplates: mockIncidentTemplates,
+  checklistTemplates: mockChecklistTemplates,
+  roomPreparations: mockRoomPreparations,
 } as const;
 
 type Store = { [K in keyof typeof ARRAYS]: unknown[] } & {

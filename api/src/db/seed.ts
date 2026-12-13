@@ -6,6 +6,7 @@ import {
   revokedTokens,
   comments,
   components,
+  checklistTemplates,
   equipmentNotes,
   incidentTemplates,
   interventions,
@@ -16,6 +17,8 @@ import {
   pendingSeen,
   products,
   reservations,
+  roomPreparationChecks,
+  roomPreparations,
   scanEvents,
   serviceRequests,
   tickets,
@@ -68,6 +71,9 @@ async function seed(): Promise<void> {
 
   // Idempotente: se vacia todo antes de recargar. loan_components depende de loans
   // y components, por eso va primero en el truncado.
+  await db.delete(roomPreparationChecks);
+  await db.delete(roomPreparations);
+  await db.delete(checklistTemplates);
   await db.delete(classSchedules);
   await db.delete(scanEvents);
   await db.delete(equipmentNotes);
@@ -214,6 +220,7 @@ async function seed(): Promise<void> {
       assignedToId: s.assignedTo?.id ?? null,
       description: s.description,
       labNumber: s.labNumber,
+      locationId: s.locationId,
       softwareName: s.softwareName,
       equipmentId: s.equipmentId,
       resolutionText: s.resolutionText,

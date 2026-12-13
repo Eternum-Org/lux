@@ -7,6 +7,7 @@ import type {
   LocationKind,
   NoticeEntity,
   NoticeKind,
+  PreparationStatus,
   ReservationResource,
   ReservationStatus,
   ScanContext,
@@ -68,6 +69,12 @@ export const TEMPLATE_STATUSES = exhaustive<TemplateStatus>()([
   "testing",
   "approved",
   "retired",
+]);
+export const PREPARATION_STATUSES = exhaustive<PreparationStatus>()([
+  "pending",
+  "in_progress",
+  "completed",
+  "cancelled",
 ]);
 export const LOAN_STATUSES = exhaustive<LoanStatus>()([
   "pending",

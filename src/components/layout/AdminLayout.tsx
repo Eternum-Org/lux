@@ -8,6 +8,8 @@ import {
   BarChart3,
   Bug,
   ClipboardList,
+  ClipboardCheck,
+  ListChecks,
   HelpCircle,
   LogOut,
 } from "lucide-react";
@@ -37,6 +39,16 @@ const adminNav: Array<{ icon: typeof Users; labelKey: MessageKey; to: string }> 
     icon: ClipboardList,
     labelKey: "nav.incidentTemplates",
     to: ROUTES.ADMIN_INCIDENT_TEMPLATES,
+  },
+  {
+    icon: ListChecks,
+    labelKey: "nav.checklistTemplates",
+    to: ROUTES.ADMIN_CHECKLIST_TEMPLATES,
+  },
+  {
+    icon: ClipboardCheck,
+    labelKey: "nav.roomPreparations",
+    to: ROUTES.ADMIN_ROOM_PREPARATIONS,
   },
 ];
 

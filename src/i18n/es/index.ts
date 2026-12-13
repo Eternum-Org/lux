@@ -17,6 +17,7 @@ import { onboarding } from "./onboarding";
 import { help } from "./help";
 import { validation } from "./validation";
 import { mobile } from "./mobile";
+import { rooms } from "./rooms";
 
 // Espanol: la fuente de las claves (ver ../index.ts). Un diccionario por
 // dominio, todos aplanados en un solo objeto con claves "dominio.seccion.texto"
@@ -40,6 +41,7 @@ export const es = {
   ...help,
   ...validation,
   ...mobile,
+  ...rooms,
 } as const;
 
 // Los mismos diccionarios sin mezclar: el test de completitud detecta con esto
@@ -63,4 +65,5 @@ export const esParts = [
   locations,
   admin,
   mobile,
+  rooms,
 ] as const;

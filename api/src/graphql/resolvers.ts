@@ -1,7 +1,8 @@
-import { and, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { InterventionFields, LocationFields } from "@/lib/validation";
 import {
   locationCode,
+  validateChecklistTemplate,
   validateComment,
   validateComponent,
   validateEquipmentNote,
@@ -28,6 +29,8 @@ import {
   TICKET_TRANSITIONS,
 } from "@/lib/constants";
 import type {
+  ChecklistItem,
+  ChecklistTemplate,
   Comment,
   CommentEntity,
   EquipmentNote,
@@ -40,11 +43,15 @@ import type {
   Location,
   NoticeEntity,
   NoticeKind,
+  PreparationCheck,
+  PreparationStatus,
   Product,
   Reports,
   Reservation,
   ReservationResource,
   ReservationStatus,
+  RoomPreparation,
+  RoomStatus,
   ScanEvent,
   ScanResult,
   ServiceRequest,
@@ -86,12 +93,23 @@ import { LoginGuard } from "../login-guard";
 import { userFieldResolvers } from "./privacy";
 import { dashboardPeriod, periodSince, requesterDashboard, staffDashboard } from "./dashboard";
 import { exclusiveEnd, overlapsRange, withinInstantRange } from "./date-range";
+import {
+  buildRoomStatuses,
+  isClosedPreparation,
+  isOpenService,
+  missingRequired,
+  normalizeItems,
+  OPEN_PREPARATION_STATUSES,
+  pickChecklist,
+} from "./rooms";
 import { revokeToken } from "../sessions";
 import { db } from "../db/client";
 import * as t from "../db/schema";
 import {
   EQUIPMENT_STATUSES,
   ERROR_REPORT_STATUSES,
+  LOCATION_KINDS,
+  PREPARATION_STATUSES,
   SCAN_CONTEXTS,
   SERVICE_STATUSES,
   SERVICE_TYPES,
@@ -99,6 +117,7 @@ import {
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
 } from "../db/enums";
+import type { ChecklistItemJson } from "../db/schema";
 import { loadState, toComponent, toLocation, toProduct, toUser, type State } from "../state";
 import {
   hasOverdueToSync,
@@ -715,6 +734,383 @@ async function toScanResult(row: t.ScanEventRow, user: User): Promise<ScanResult
   return { scan, product };
 }
 
+// ── Salas (#99): plantillas de checklist y preparaciones ────────────────────
+// Como las plantillas de incidencia, viven fuera de la foto del estado: los
+// resolvers las leen y escriben directo en la base, siempre por lotes.
+
+const MAX_PREPARATION_NOTE = 2000;
+const newItemKey = () => `it-${crypto.randomUUID().slice(0, 8)}`;
+
+// Salas por id, con su cantidad de equipos, en dos consultas sin importar cuantas.
+// Incluye las dadas de baja: una preparacion vieja sigue apuntando a su sala.
+async function locationsByIds(ids: Array<string | null>): Promise<Map<string, Location>> {
+  const unique = [...new Set(ids.filter((id): id is string => id !== null))];
+  if (unique.length === 0) return new Map();
+  const rows = await db.select().from(t.locations).where(inArray(t.locations.id, unique));
+  const counts = await db
+    .select({ locationId: t.products.locationId, n: sql<number>`count(*)::int` })
+    .from(t.products)
+    .where(and(inArray(t.products.locationId, unique), isNull(t.products.deletedAt)))
+    .groupBy(t.products.locationId);
+  const countById = new Map(counts.map((c) => [c.locationId, c.n]));
+  return new Map(
+    rows.map((row) => [row.id, { ...toLocation(row), productCount: countById.get(row.id) ?? 0 }]),
+  );
+}
+
+const byPosition = (items: ChecklistItemJson[]): ChecklistItem[] =>
+  items.toSorted((a, b) => a.position - b.position).map((item) => ({ ...item }));
+
+async function toChecklistTemplates(rows: t.ChecklistTemplateRow[]): Promise<ChecklistTemplate[]> {
+  const users = await usersByIds(rows.flatMap((r) => [r.authorId, r.approvedById]));
+  const locations = await locationsByIds(rows.map((r) => r.locationId));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    locationKind: row.locationKind as ChecklistTemplate["locationKind"],
+    locationId: row.locationId,
+    location: row.locationId ? (locations.get(row.locationId) ?? null) : null,
+    items: byPosition(row.items),
+    status: row.status as ChecklistTemplate["status"],
+    author: users.get(row.authorId)!,
+    approvedBy: row.approvedById ? (users.get(row.approvedById) ?? null) : null,
+    approvedAt: row.approvedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }));
+}
+
+async function toChecklistTemplate(row: t.ChecklistTemplateRow): Promise<ChecklistTemplate> {
+  return (await toChecklistTemplates([row]))[0]!;
+}
+
+async function findChecklistTemplate(id: string): Promise<t.ChecklistTemplateRow> {
+  const [row] = await db
+    .select()
+    .from(t.checklistTemplates)
+    .where(and(eq(t.checklistTemplates.id, id), isNull(t.checklistTemplates.deletedAt)))
+    .limit(1);
+  if (!row) throw notFound("Plantilla de checklist no encontrada");
+  return row;
+}
+
+// Un tecnico ve las aprobadas y las propias (cualquier estado); admin, todas.
+function canSeeChecklistTemplate(caller: User, row: t.ChecklistTemplateRow): boolean {
+  return (
+    ELEVATED_ROLES.includes(caller.role) || row.status === "approved" || row.authorId === caller.id
+  );
+}
+
+// La plantilla aprobada que rige para una sala: su override o la de su tipo.
+async function resolveChecklistRow(locationId: string): Promise<t.ChecklistTemplateRow | null> {
+  const [location] = await db
+    .select()
+    .from(t.locations)
+    .where(and(eq(t.locations.id, locationId), isNull(t.locations.deletedAt)))
+    .limit(1);
+  if (!location) throw notFound("Sala no encontrada");
+  const rows = await db
+    .select()
+    .from(t.checklistTemplates)
+    .where(
+      and(
+        isNull(t.checklistTemplates.deletedAt),
+        eq(t.checklistTemplates.status, "approved"),
+        or(
+          eq(t.checklistTemplates.locationId, location.id),
+          eq(t.checklistTemplates.locationKind, location.kind),
+        ),
+      ),
+    );
+  return pickChecklist(rows, location);
+}
+
+// Al aprobar una plantilla, la aprobada anterior del mismo alcance (mismo tipo de
+// sala o misma sala) queda retirada: para cada sala rige una sola.
+async function retireSameScope(row: t.ChecklistTemplateRow, now: string): Promise<void> {
+  const scope =
+    row.locationId !== null
+      ? eq(t.checklistTemplates.locationId, row.locationId)
+      : eq(t.checklistTemplates.locationKind, row.locationKind!);
+  await db
+    .update(t.checklistTemplates)
+    .set({ status: "retired", updatedAt: now })
+    .where(
+      and(
+        eq(t.checklistTemplates.status, "approved"),
+        ne(t.checklistTemplates.id, row.id),
+        isNull(t.checklistTemplates.deletedAt),
+        scope,
+      ),
+    );
+}
+
+type ChecklistTemplateInput = {
+  name: string;
+  locationKind?: string | null;
+  locationId?: string | null;
+  items: Array<{ key?: string | null; label: string; required: boolean }>;
+  publish?: boolean | null;
+};
+
+// Valida el cuerpo de una plantilla y devuelve lo que se guarda.
+async function checklistFields(input: ChecklistTemplateInput) {
+  assertRules(firstError(validateChecklistTemplate(input)));
+  const locationId = input.locationId?.trim() || null;
+  const locationKind = locationId ? null : input.locationKind!.trim();
+  if (locationId) {
+    const [location] = await db
+      .select({ id: t.locations.id })
+      .from(t.locations)
+      .where(and(eq(t.locations.id, locationId), isNull(t.locations.deletedAt)))
+      .limit(1);
+    if (!location) throw invalid("La sala no existe");
+  }
+  return {
+    name: input.name.trim(),
+    locationKind,
+    locationId,
+    items: normalizeItems(input.items, newItemKey),
+  };
+}
+
+async function toRoomPreparations(rows: t.RoomPreparationRow[]): Promise<RoomPreparation[]> {
+  if (rows.length === 0) return [];
+  const checkRows = await db
+    .select()
+    .from(t.roomPreparationChecks)
+    .where(
+      inArray(
+        t.roomPreparationChecks.preparationId,
+        rows.map((r) => r.id),
+      ),
+    )
+    .orderBy(asc(t.roomPreparationChecks.checkedAt));
+  const users = await usersByIds([
+    ...rows.flatMap((r) => [
+      r.assignedToId,
+      r.createdById,
+      r.responsibilityAckById,
+      r.completedById,
+    ]),
+    ...checkRows.map((c) => c.checkedById),
+  ]);
+  const locations = await locationsByIds(rows.map((r) => r.locationId));
+  const checksByPreparation = new Map<string, PreparationCheck[]>();
+  for (const check of checkRows) {
+    const list = checksByPreparation.get(check.preparationId) ?? [];
+    list.push({
+      itemKey: check.itemKey,
+      checkedBy: users.get(check.checkedById)!,
+      checkedAt: check.checkedAt,
+    });
+    checksByPreparation.set(check.preparationId, list);
+  }
+  const userOf = (id: string | null) => (id ? (users.get(id) ?? null) : null);
+  return rows.map((row) => ({
+    id: row.id,
+    locationId: row.locationId,
+    location: locations.get(row.locationId)!,
+    serviceRequestId: row.serviceRequestId,
+    templateId: row.templateId,
+    items: byPosition(row.items),
+    checks: checksByPreparation.get(row.id) ?? [],
+    status: row.status as PreparationStatus,
+    assignedTo: userOf(row.assignedToId),
+    createdBy: users.get(row.createdById)!,
+    dueAt: row.dueAt,
+    enforceRequired: row.enforceRequired,
+    responsibilityAckBy: userOf(row.responsibilityAckById),
+    responsibilityAckAt: row.responsibilityAckAt,
+    note: row.note,
+    completedBy: userOf(row.completedById),
+    completedAt: row.completedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }));
+}
+
+async function toRoomPreparation(row: t.RoomPreparationRow): Promise<RoomPreparation> {
+  return (await toRoomPreparations([row]))[0]!;
+}
+
+async function findPreparation(id: string): Promise<t.RoomPreparationRow> {
+  const [row] = await db
+    .select()
+    .from(t.roomPreparations)
+    .where(and(eq(t.roomPreparations.id, id), isNull(t.roomPreparations.deletedAt)))
+    .limit(1);
+  if (!row) throw notFound("Preparación no encontrada");
+  return row;
+}
+
+// Un tecnico ve las preparaciones asignadas a el y las que nadie tomo; admin, todas.
+function canSeePreparation(caller: User, row: t.RoomPreparationRow): boolean {
+  return (
+    ELEVATED_ROLES.includes(caller.role) ||
+    row.assignedToId === null ||
+    row.assignedToId === caller.id
+  );
+}
+
+// Marcar, completar o reasignar: solo mientras la preparacion siga abierta.
+function assertOpenPreparation(row: t.RoomPreparationRow): void {
+  if (isClosedPreparation(row.status)) {
+    throw conflict(
+      row.status === "completed"
+        ? "La preparación ya está completada"
+        : "La preparación está cancelada",
+    );
+  }
+}
+
+function assertPreparationNote(note: string | null | undefined): string | null {
+  const text = note?.trim() || null;
+  if (text && text.length > MAX_PREPARATION_NOTE) {
+    throw invalid(`La nota no puede superar los ${MAX_PREPARATION_NOTE} caracteres`);
+  }
+  return text;
+}
+
+async function insertPreparation(
+  location: Location,
+  template: t.ChecklistTemplateRow,
+  createdById: string,
+  extra: {
+    serviceRequestId?: string | null;
+    assignedToId?: string | null;
+    dueAt?: string | null;
+    note?: string | null;
+  } = {},
+): Promise<t.RoomPreparationRow> {
+  const now = nowIso();
+  const [row] = await db
+    .insert(t.roomPreparations)
+    .values({
+      id: newRowId("prep"),
+      locationId: location.id,
+      serviceRequestId: extra.serviceRequestId ?? null,
+      templateId: template.id,
+      // Copia: editar la plantilla despues no cambia una preparacion en curso
+      items: template.items.map((item) => ({ ...item })),
+      status: "pending",
+      assignedToId: extra.assignedToId ?? null,
+      createdById,
+      dueAt: extra.dueAt ?? null,
+      note: extra.note ?? null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+  return row!;
+}
+
+async function hasLivePreparation(serviceRequestId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: t.roomPreparations.id })
+    .from(t.roomPreparations)
+    .where(
+      and(
+        eq(t.roomPreparations.serviceRequestId, serviceRequestId),
+        ne(t.roomPreparations.status, "cancelled"),
+        isNull(t.roomPreparations.deletedAt),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+// Sala de una solicitud lab_preparation que no la trae: el numero de laboratorio
+// escrito a mano contra las salas de tipo laboratorio.
+function laboratoryByNumber(state: State, labNumber: string | null | undefined): Location | null {
+  const number = labNumber?.trim();
+  if (!number) return null;
+  return (
+    state.locations.find(
+      (l) => l.deletedAt === null && l.kind === "laboratory" && String(l.number) === number,
+    ) ?? null
+  );
+}
+
+// Estado de las salas pedidas: solicitudes e incidencias salen de la foto del
+// estado (agrupadas una vez), las preparaciones de dos consultas para todas.
+async function roomStatusesOf(state: State, locations: Location[]): Promise<RoomStatus[]> {
+  if (locations.length === 0) return [];
+  const ids = locations.map((l) => l.id);
+  const open = await db
+    .select()
+    .from(t.roomPreparations)
+    .where(
+      and(
+        inArray(t.roomPreparations.locationId, ids),
+        inArray(t.roomPreparations.status, OPEN_PREPARATION_STATUSES),
+        isNull(t.roomPreparations.deletedAt),
+      ),
+    );
+  const lastCompleted = await db
+    .selectDistinctOn([t.roomPreparations.locationId])
+    .from(t.roomPreparations)
+    .where(
+      and(
+        inArray(t.roomPreparations.locationId, ids),
+        eq(t.roomPreparations.status, "completed"),
+        isNull(t.roomPreparations.deletedAt),
+      ),
+    )
+    .orderBy(t.roomPreparations.locationId, desc(t.roomPreparations.completedAt));
+  const parts = buildRoomStatuses(
+    locations,
+    [...open, ...lastCompleted],
+    state.services,
+    state.tickets,
+  );
+  const last = new Map(
+    (await toRoomPreparations(parts.flatMap((p) => (p.last ? [p.last] : [])))).map((p) => [
+      p.locationId,
+      p,
+    ]),
+  );
+  return parts.map((p) => ({
+    location: p.location,
+    lastPreparation: last.get(p.location.id) ?? null,
+    pendingPreparations: p.pendingPreparations,
+    openServiceRequests: p.openServiceRequests,
+    openTickets: p.openTickets,
+  }));
+}
+
+// Productos por sala en una sola pasada (productCount de cada sala listada).
+function withProductCounts(state: State, locations: Location[]): Location[] {
+  const counts = new Map<string, number>();
+  for (const p of state.products) {
+    if (p.deletedAt === null) counts.set(p.locationId, (counts.get(p.locationId) ?? 0) + 1);
+  }
+  return locations.map((l) => ({ ...l, productCount: counts.get(l.id) ?? 0 }));
+}
+
+// Al aprobar una solicitud de preparacion de laboratorio con sala, si la sala tiene
+// plantilla se crea la preparacion pendiente. Sin plantilla no hay nada que crear
+// y la aprobacion sigue igual.
+async function prepareRoomFor(state: State, service: ServiceRequest, caller: User): Promise<void> {
+  if (service.type !== "lab_preparation" || !service.locationId) return;
+  const location = activeLocation(state, service.locationId);
+  if (!location || (await hasLivePreparation(service.id))) return;
+  const template = await resolveChecklistRow(location.id);
+  if (!template) return;
+  const row = await insertPreparation(location, template, caller.id, {
+    serviceRequestId: service.id,
+    assignedToId: service.assignedTo?.id ?? null,
+  });
+  await writeAudit({
+    userId: caller.id,
+    userName: caller.name,
+    operation: "CREATE_ROOM_PREPARATION",
+    entity: "RoomPreparation",
+    entityId: row.id,
+    details: `Automática al aprobar la solicitud ${service.id}`,
+  });
+}
+
 const loginGuard = new LoginGuard({
   maxAttempts: loginMaxAttempts(),
   ipMaxAttempts: loginIpMaxAttempts(),
@@ -1312,6 +1708,108 @@ const Query = {
     if (!row) return null;
     if (!canSeeTemplate(caller, row)) throw forbidden();
     return toTemplate(row);
+  },
+
+  // ── Salas (#99) ──────────────────────────────────────────────────────────
+  checklistTemplates: async (
+    _p: unknown,
+    args: { status?: string | null; locationKind?: string | null; locationId?: string | null },
+    ctx: Ctx,
+  ) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    if (args.status) assertOneOf(args.status, TEMPLATE_STATUSES, "Estado de plantilla inválido");
+    if (args.locationKind) assertOneOf(args.locationKind, LOCATION_KINDS, "Tipo de sala inválido");
+    const rows = await db
+      .select()
+      .from(t.checklistTemplates)
+      .where(
+        and(
+          isNull(t.checklistTemplates.deletedAt),
+          args.status ? eq(t.checklistTemplates.status, args.status) : undefined,
+          args.locationKind ? eq(t.checklistTemplates.locationKind, args.locationKind) : undefined,
+          args.locationId ? eq(t.checklistTemplates.locationId, args.locationId) : undefined,
+        ),
+      )
+      .orderBy(desc(t.checklistTemplates.updatedAt));
+    return toChecklistTemplates(rows.filter((row) => canSeeChecklistTemplate(caller, row)));
+  },
+
+  checklistTemplate: async (_p: unknown, args: { id: string }, ctx: Ctx) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const [row] = await db
+      .select()
+      .from(t.checklistTemplates)
+      .where(and(eq(t.checklistTemplates.id, args.id), isNull(t.checklistTemplates.deletedAt)))
+      .limit(1);
+    if (!row) return null;
+    if (!canSeeChecklistTemplate(caller, row)) throw forbidden();
+    return toChecklistTemplate(row);
+  },
+
+  resolvedChecklist: async (_p: unknown, args: { locationId: string }, ctx: Ctx) => {
+    requireRole(ctx, STAFF_ROLES);
+    const row = await resolveChecklistRow(args.locationId);
+    return row ? toChecklistTemplate(row) : null;
+  },
+
+  roomPreparations: async (
+    _p: unknown,
+    args: { status?: string | null; assignedToId?: string | null; locationId?: string | null },
+    ctx: Ctx,
+  ) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    if (args.status) assertOneOf(args.status, PREPARATION_STATUSES, "Estado de preparación inválido");
+    const rows = await db
+      .select()
+      .from(t.roomPreparations)
+      .where(
+        and(
+          isNull(t.roomPreparations.deletedAt),
+          args.status ? eq(t.roomPreparations.status, args.status) : undefined,
+          args.assignedToId ? eq(t.roomPreparations.assignedToId, args.assignedToId) : undefined,
+          args.locationId ? eq(t.roomPreparations.locationId, args.locationId) : undefined,
+          // Un tecnico no ve las que tiene otro: las suyas y las que nadie tomo
+          ELEVATED_ROLES.includes(caller.role)
+            ? undefined
+            : or(
+                isNull(t.roomPreparations.assignedToId),
+                eq(t.roomPreparations.assignedToId, caller.id),
+              ),
+        ),
+      )
+      .orderBy(desc(t.roomPreparations.updatedAt));
+    return toRoomPreparations(rows);
+  },
+
+  roomPreparation: async (_p: unknown, args: { id: string }, ctx: Ctx) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const [row] = await db
+      .select()
+      .from(t.roomPreparations)
+      .where(and(eq(t.roomPreparations.id, args.id), isNull(t.roomPreparations.deletedAt)))
+      .limit(1);
+    if (!row) return null;
+    if (!canSeePreparation(caller, row)) throw forbidden();
+    return toRoomPreparation(row);
+  },
+
+  roomStatuses: async (_p: unknown, args: { kind?: string | null }, ctx: Ctx) => {
+    requireRole(ctx, STAFF_ROLES);
+    if (args.kind) assertOneOf(args.kind, LOCATION_KINDS, "Tipo de sala inválido");
+    const { state } = ctx;
+    const locations = withProductCounts(
+      state,
+      state.locations.filter((l) => l.deletedAt === null && (!args.kind || l.kind === args.kind)),
+    );
+    return roomStatusesOf(state, locations);
+  },
+
+  roomStatus: async (_p: unknown, args: { locationId: string }, ctx: Ctx) => {
+    requireRole(ctx, STAFF_ROLES);
+    const { state } = ctx;
+    const location = activeLocation(state, args.locationId);
+    if (!location) return null;
+    return (await roomStatusesOf(state, withProductCounts(state, [location])))[0] ?? null;
   },
 };
 
@@ -2388,6 +2886,7 @@ const Mutation = {
         type: string;
         description: string;
         labNumber?: string;
+        locationId?: string | null;
         softwareName?: string;
         equipmentId?: string;
       };
@@ -2398,6 +2897,20 @@ const Mutation = {
     const { input } = args;
     assertOneOf(input.type, SERVICE_TYPES, "Tipo de solicitud inválido");
     assertProductExists(ctx.state, input.equipmentId, "El equipo no existe");
+    // La sala viene en locationId; en una preparacion de laboratorio sin ella se
+    // deriva del numero de laboratorio.
+    let location: Location | null = null;
+    if (input.locationId) {
+      location = activeLocation(ctx.state, input.locationId) ?? null;
+      if (!location) throw invalid("La sala no existe");
+    } else if (input.type === "lab_preparation") {
+      location = laboratoryByNumber(ctx.state, input.labNumber);
+    }
+    const labNumber =
+      input.labNumber ??
+      (input.type === "lab_preparation" && location?.kind === "laboratory"
+        ? String(location.number)
+        : null);
     const service: ServiceRequest = {
       id: nextId(ctx.state, "svc-", ctx.state.services, 3),
       type: input.type as ServiceRequest["type"],
@@ -2405,7 +2918,9 @@ const Mutation = {
       requestedBy: caller,
       assignedTo: null,
       description: input.description,
-      labNumber: input.labNumber ?? null,
+      labNumber,
+      locationId: location?.id ?? null,
+      location,
       softwareName: input.softwareName ?? null,
       equipmentId: input.equipmentId || null,
       resolutionText: null,
@@ -2420,6 +2935,7 @@ const Mutation = {
       assignedToId: null,
       description: service.description,
       labNumber: service.labNumber,
+      locationId: service.locationId,
       softwareName: service.softwareName,
       equipmentId: service.equipmentId,
       resolutionText: null,
@@ -2433,7 +2949,10 @@ const Mutation = {
 
   updateServiceRequest: async (
     _p: unknown,
-    args: { id: string; input: { status?: string; resolutionText?: string } },
+    args: {
+      id: string;
+      input: { status?: string; resolutionText?: string; locationId?: string | null };
+    },
     ctx: Ctx,
   ) => {
     const caller = requireRole(ctx, STAFF_ROLES);
@@ -2442,6 +2961,13 @@ const Mutation = {
     assertCanWorkOn(caller, service.assignedTo, "La solicitud");
     const { input } = args;
     const previousStatus = service.status;
+    // undefined deja la sala como esta; null o vacio la quita
+    if (input.locationId !== undefined) {
+      const next = input.locationId ? activeLocation(ctx.state, input.locationId) : null;
+      if (input.locationId && !next) throw invalid("La sala no existe");
+      service.locationId = next?.id ?? null;
+      service.location = next ?? null;
+    }
     if (input.status) assertOneOf(input.status, SERVICE_STATUSES, "Estado de solicitud inválido");
     if (input.status) service.status = input.status as ServiceRequest["status"];
     if (!service.assignedTo && (input.status === "in_progress" || input.status === "completed")) {
@@ -2472,9 +2998,13 @@ const Mutation = {
         status: service.status,
         assignedToId: service.assignedTo?.id ?? null,
         resolutionText: service.resolutionText,
+        locationId: service.locationId,
         updatedAt: service.updatedAt,
       })
       .where(eq(t.serviceRequests.id, service.id));
+    if (service.status === "approved" && previousStatus !== "approved") {
+      await prepareRoomFor(ctx.state, service, caller);
+    }
     return service;
   },
 
@@ -3601,6 +4131,358 @@ const Mutation = {
       .returning();
     return toTemplate(updated!);
   },
+
+  // ── Salas (#99) ──────────────────────────────────────────────────────────
+  // Plantillas de checklist: mismo ciclo que las de incidencia. Un administrador
+  // puede crearlas directo en approved (publish: true).
+  createChecklistTemplate: async (_p: unknown, args: { input: ChecklistTemplateInput }, ctx: Ctx) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const { input } = args;
+    const publish = Boolean(input.publish);
+    if (publish && !ELEVATED_ROLES.includes(caller.role)) throw forbidden();
+    const fields = await checklistFields(input);
+    const now = nowIso();
+    const [row] = await db
+      .insert(t.checklistTemplates)
+      .values({
+        id: newRowId("cl"),
+        ...fields,
+        status: publish ? "approved" : "draft",
+        authorId: caller.id,
+        approvedById: publish ? caller.id : null,
+        approvedAt: publish ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    if (publish) await retireSameScope(row!, now);
+    return toChecklistTemplate(row!);
+  },
+
+  // El autor edita mientras es borrador o esta en prueba; un administrador,
+  // siempre salvo que este retirada.
+  updateChecklistTemplate: async (
+    _p: unknown,
+    args: { id: string; input: ChecklistTemplateInput },
+    ctx: Ctx,
+  ) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const row = await findChecklistTemplate(args.id);
+    const admin = ELEVATED_ROLES.includes(caller.role);
+    if (!admin && row.authorId !== caller.id) throw forbidden();
+    if (row.status === "retired") throw conflict("La plantilla está retirada");
+    if (!admin && row.status === "approved") {
+      throw conflict("Una plantilla aprobada solo la edita un administrador");
+    }
+    const fields = await checklistFields(args.input);
+    const now = nowIso();
+    const [updated] = await db
+      .update(t.checklistTemplates)
+      .set({ ...fields, updatedAt: now })
+      .where(eq(t.checklistTemplates.id, row.id))
+      .returning();
+    // Si cambio el alcance de una aprobada, no puede quedar otra rigiendo lo mismo
+    if (updated!.status === "approved") await retireSameScope(updated!, now);
+    return toChecklistTemplate(updated!);
+  },
+
+  submitChecklistTemplate: async (_p: unknown, args: { id: string }, ctx: Ctx) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const row = await findChecklistTemplate(args.id);
+    if (!ELEVATED_ROLES.includes(caller.role) && row.authorId !== caller.id) throw forbidden();
+    if (row.status !== "draft") {
+      throw conflict(`No se puede enviar a prueba una plantilla en estado "${row.status}"`);
+    }
+    const [updated] = await db
+      .update(t.checklistTemplates)
+      .set({ status: "testing", updatedAt: nowIso() })
+      .where(eq(t.checklistTemplates.id, row.id))
+      .returning();
+    return toChecklistTemplate(updated!);
+  },
+
+  approveChecklistTemplate: async (_p: unknown, args: { id: string }, ctx: Ctx) => {
+    const caller = requireRole(ctx, ELEVATED_ROLES);
+    const row = await findChecklistTemplate(args.id);
+    if (row.status !== "testing") {
+      throw conflict(`No se puede aprobar una plantilla en estado "${row.status}"`);
+    }
+    const now = nowIso();
+    const [updated] = await db
+      .update(t.checklistTemplates)
+      .set({ status: "approved", approvedById: caller.id, approvedAt: now, updatedAt: now })
+      .where(eq(t.checklistTemplates.id, row.id))
+      .returning();
+    await retireSameScope(updated!, now);
+    return toChecklistTemplate(updated!);
+  },
+
+  rejectChecklistTemplate: async (_p: unknown, args: { id: string; reason: string }, ctx: Ctx) => {
+    requireRole(ctx, ELEVATED_ROLES);
+    const row = await findChecklistTemplate(args.id);
+    if (row.status !== "testing") {
+      throw conflict(`No se puede rechazar una plantilla en estado "${row.status}"`);
+    }
+    if (!args.reason?.trim()) throw invalid("Indicá el motivo del rechazo");
+    const [updated] = await db
+      .update(t.checklistTemplates)
+      .set({ status: "draft", updatedAt: nowIso() })
+      .where(eq(t.checklistTemplates.id, row.id))
+      .returning();
+    return toChecklistTemplate(updated!);
+  },
+
+  // El autor retira la suya mientras no este aprobada; un administrador, cualquiera.
+  retireChecklistTemplate: async (_p: unknown, args: { id: string }, ctx: Ctx) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const row = await findChecklistTemplate(args.id);
+    const admin = ELEVATED_ROLES.includes(caller.role);
+    if (!admin && (row.authorId !== caller.id || row.status === "approved")) throw forbidden();
+    if (row.status === "retired") throw conflict("La plantilla ya está retirada");
+    const [updated] = await db
+      .update(t.checklistTemplates)
+      .set({ status: "retired", updatedAt: nowIso() })
+      .where(eq(t.checklistTemplates.id, row.id))
+      .returning();
+    return toChecklistTemplate(updated!);
+  },
+
+  // Preparaciones. Los items se copian de la plantilla vigente de la sala.
+  createRoomPreparation: async (
+    _p: unknown,
+    args: {
+      input: {
+        locationId: string;
+        serviceRequestId?: string | null;
+        assignedToId?: string | null;
+        dueAt?: string | null;
+        note?: string | null;
+      };
+    },
+    ctx: Ctx,
+  ) => {
+    const caller = requireRole(ctx, ELEVATED_ROLES);
+    const { input } = args;
+    const { state } = ctx;
+    const location = activeLocation(state, input.locationId);
+    if (!location) throw invalid("La sala no existe");
+    const template = await resolveChecklistRow(location.id);
+    if (!template) throw invalid("La sala no tiene una plantilla de checklist aprobada");
+    if (input.assignedToId) {
+      const tech = state.usersById.get(input.assignedToId);
+      if (!tech?.isActive || !isStaff(tech)) throw invalid("Solo se puede asignar a personal técnico");
+    }
+    if (input.serviceRequestId) {
+      const service = state.servicesById.get(input.serviceRequestId);
+      if (!service) throw invalid("La solicitud no existe");
+      if (service.locationId && service.locationId !== location.id) {
+        throw invalid("La solicitud es de otra sala");
+      }
+      if (await hasLivePreparation(service.id)) {
+        throw conflict("Esa solicitud ya tiene una preparación");
+      }
+    }
+    let dueAt: string | null = null;
+    if (input.dueAt?.trim()) {
+      const due = new Date(input.dueAt);
+      if (Number.isNaN(due.getTime())) throw invalid("La fecha límite no es válida");
+      dueAt = due.toISOString();
+    }
+    const row = await insertPreparation(location, template, caller.id, {
+      serviceRequestId: input.serviceRequestId || null,
+      assignedToId: input.assignedToId || null,
+      dueAt,
+      note: assertPreparationNote(input.note),
+    });
+    return toRoomPreparation(row);
+  },
+
+  assignRoomPreparation: async (
+    _p: unknown,
+    args: { id: string; technicianId: string },
+    ctx: Ctx,
+  ) => {
+    requireRole(ctx, ELEVATED_ROLES);
+    const row = await findPreparation(args.id);
+    const tech = ctx.state.usersById.get(args.technicianId);
+    if (!tech?.isActive) throw notFound("No encontrado");
+    if (!isStaff(tech)) throw invalid("Solo se puede asignar a personal técnico");
+    assertOpenPreparation(row);
+    const [updated] = await db
+      .update(t.roomPreparations)
+      .set({ assignedToId: tech.id, updatedAt: nowIso() })
+      .where(eq(t.roomPreparations.id, row.id))
+      .returning();
+    return toRoomPreparation(updated!);
+  },
+
+  // Tomar una que nadie tiene. El UPDATE condicional evita pisar a quien llegue primero.
+  claimRoomPreparation: async (_p: unknown, args: { id: string }, ctx: Ctx) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const row = await findPreparation(args.id);
+    assertOpenPreparation(row);
+    const [updated] = await db
+      .update(t.roomPreparations)
+      .set({ assignedToId: caller.id, updatedAt: nowIso() })
+      .where(and(eq(t.roomPreparations.id, row.id), isNull(t.roomPreparations.assignedToId)))
+      .returning();
+    if (!updated) {
+      const owner = row.assignedToId ? ctx.state.usersById.get(row.assignedToId) : undefined;
+      throw conflict(`La preparación ya la tomó ${owner?.name ?? "otra persona"}`);
+    }
+    return toRoomPreparation(updated);
+  },
+
+  // Stateless como recordScan: se marca varias veces por minuto desde el celular,
+  // asi que no toma el lock global ni carga la foto del estado. Marcar dos veces el
+  // mismo item no duplica (clave primaria) y la auditoria solo registra cambios.
+  toggleChecklistItem: async (
+    _p: unknown,
+    args: { preparationId: string; itemKey: string; checked: boolean },
+    ctx: Ctx,
+  ) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const row = await findPreparation(args.preparationId);
+    if (!ELEVATED_ROLES.includes(caller.role) && row.assignedToId !== caller.id) {
+      throw forbidden("La preparación no está asignada a vos");
+    }
+    assertOpenPreparation(row);
+    if (!row.items.some((item) => item.key === args.itemKey)) throw invalid("El ítem no existe");
+    const now = nowIso();
+    // Compuerta atomica: sigue abierta y pending pasa a in_progress en un solo UPDATE
+    const [gate] = await db
+      .update(t.roomPreparations)
+      .set({
+        status: sql`case when ${t.roomPreparations.status} = 'pending' then 'in_progress' else ${t.roomPreparations.status} end`,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(t.roomPreparations.id, row.id),
+          inArray(t.roomPreparations.status, OPEN_PREPARATION_STATUSES),
+        ),
+      )
+      .returning({ id: t.roomPreparations.id });
+    if (!gate) throw conflict("La preparación ya está cerrada");
+    let changed: boolean;
+    if (args.checked) {
+      const inserted = await db
+        .insert(t.roomPreparationChecks)
+        .values({
+          preparationId: row.id,
+          itemKey: args.itemKey,
+          checkedById: caller.id,
+          checkedAt: now,
+        })
+        .onConflictDoNothing()
+        .returning({ itemKey: t.roomPreparationChecks.itemKey });
+      changed = inserted.length > 0;
+    } else {
+      const removed = await db
+        .delete(t.roomPreparationChecks)
+        .where(
+          and(
+            eq(t.roomPreparationChecks.preparationId, row.id),
+            eq(t.roomPreparationChecks.itemKey, args.itemKey),
+          ),
+        )
+        .returning({ itemKey: t.roomPreparationChecks.itemKey });
+      changed = removed.length > 0;
+    }
+    if (changed) {
+      await writeAudit({
+        userId: caller.id,
+        userName: caller.name,
+        operation: "TOGGLE_CHECKLIST_ITEM",
+        entity: "RoomPreparation",
+        entityId: row.id,
+        details: `Ítem ${args.itemKey}: ${args.checked ? "marcado" : "desmarcado"}`,
+      });
+    }
+    return toRoomPreparation(await findPreparation(row.id));
+  },
+
+  // Con enforceRequired solo se completa con todos los obligatorios marcados; sin
+  // eso hace falta aceptar la responsabilidad, y queda quien y cuando.
+  completeRoomPreparation: async (
+    _p: unknown,
+    args: {
+      id: string;
+      input: {
+        enforceRequired: boolean;
+        acknowledgeResponsibility?: boolean | null;
+        note?: string | null;
+      };
+    },
+    ctx: Ctx,
+  ) => {
+    const caller = requireRole(ctx, STAFF_ROLES);
+    const row = await findPreparation(args.id);
+    if (!ELEVATED_ROLES.includes(caller.role) && row.assignedToId !== caller.id) {
+      throw forbidden("La preparación no está asignada a vos");
+    }
+    assertOpenPreparation(row);
+    const { input } = args;
+    const note = assertPreparationNote(input.note);
+    const checked = await db
+      .select({ itemKey: t.roomPreparationChecks.itemKey })
+      .from(t.roomPreparationChecks)
+      .where(eq(t.roomPreparationChecks.preparationId, row.id));
+    if (input.enforceRequired) {
+      const missing = missingRequired(
+        row.items,
+        checked.map((c) => c.itemKey),
+      );
+      if (missing.length > 0) {
+        throw invalid(`Faltan ítems obligatorios: ${missing.map((i) => i.label).join(", ")}`);
+      }
+    } else if (input.acknowledgeResponsibility !== true) {
+      throw invalid("Para completar sin exigir los obligatorios hay que aceptar la responsabilidad");
+    }
+    const now = nowIso();
+    const [updated] = await db
+      .update(t.roomPreparations)
+      .set({
+        status: "completed",
+        enforceRequired: input.enforceRequired,
+        responsibilityAckById: input.enforceRequired ? null : caller.id,
+        responsibilityAckAt: input.enforceRequired ? null : now,
+        note: note ?? row.note,
+        completedById: caller.id,
+        completedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(t.roomPreparations.id, row.id))
+      .returning();
+    const service = row.serviceRequestId ? ctx.state.servicesById.get(row.serviceRequestId) : null;
+    if (service && isOpenService(service.status)) {
+      if (!service.assignedTo) {
+        await handOver(ctx.state, "service_request", service.id, service.requestedBy, null, caller, caller);
+        service.assignedTo = caller;
+      }
+      service.status = "completed";
+      service.updatedAt = now;
+      await notify(ctx.state, service.requestedBy, "service_request", service.id, "completed", caller);
+      await db
+        .update(t.serviceRequests)
+        .set({ status: "completed", assignedToId: service.assignedTo.id, updatedAt: now })
+        .where(eq(t.serviceRequests.id, service.id));
+    }
+    return toRoomPreparation(updated!);
+  },
+
+  cancelRoomPreparation: async (_p: unknown, args: { id: string; reason: string }, ctx: Ctx) => {
+    requireRole(ctx, ELEVATED_ROLES);
+    const row = await findPreparation(args.id);
+    assertOpenPreparation(row);
+    if (!args.reason?.trim()) throw invalid("Indicá el motivo de la cancelación");
+    const [updated] = await db
+      .update(t.roomPreparations)
+      .set({ status: "cancelled", updatedAt: nowIso() })
+      .where(eq(t.roomPreparations.id, row.id))
+      .returning();
+    return toRoomPreparation(updated!);
+  },
 };
 
 // Que entidad y que dato deja cada mutacion en `activity_logs`. Al estar tipado
@@ -3708,6 +4590,36 @@ const AUDIT: Record<keyof typeof Mutation, AuditSpec> = {
   approveIncidentTemplate: { entity: "IncidentTemplate" },
   rejectIncidentTemplate: { entity: "IncidentTemplate", details: reason },
   retireIncidentTemplate: { entity: "IncidentTemplate" },
+  // Salas (#99). toggleChecklistItem (TOGGLE_CHECKLIST_ITEM) escribe la suya a mano,
+  // fuera de la transaccion, y solo cuando algo cambio.
+  createChecklistTemplate: {
+    entity: "ChecklistTemplate",
+    details: (a) =>
+      `Nombre: ${a.input.name.trim()}${a.input.publish ? " (publicada)" : ""}`,
+  },
+  updateChecklistTemplate: { entity: "ChecklistTemplate" },
+  submitChecklistTemplate: { entity: "ChecklistTemplate" },
+  approveChecklistTemplate: { entity: "ChecklistTemplate" },
+  rejectChecklistTemplate: { entity: "ChecklistTemplate", details: reason },
+  retireChecklistTemplate: { entity: "ChecklistTemplate" },
+  createRoomPreparation: {
+    entity: "RoomPreparation",
+    details: (a) => `Sala ${a.input.locationId}`,
+  },
+  assignRoomPreparation: {
+    entity: "RoomPreparation",
+    details: (a) => `Asignada a ${a.technicianId}`,
+  },
+  claimRoomPreparation: { entity: "RoomPreparation" },
+  toggleChecklistItem: { entity: "RoomPreparation", id: (a) => a.preparationId },
+  completeRoomPreparation: {
+    entity: "RoomPreparation",
+    details: (a) =>
+      a.input.enforceRequired
+        ? "Obligatorios exigidos"
+        : "Sin exigir obligatorios (responsabilidad aceptada)",
+  },
+  cancelRoomPreparation: { entity: "RoomPreparation", details: reason },
 };
 
 // `login` y `me` no necesitan la foto de la base; `activityLogs` consulta la
@@ -3723,6 +4635,11 @@ const STATELESS_QUERIES = new Set<keyof typeof Query>([
   "myEquipmentNotes",
   "incidentTemplates",
   "incidentTemplate",
+  "checklistTemplates",
+  "checklistTemplate",
+  "resolvedChecklist",
+  "roomPreparations",
+  "roomPreparation",
   "classSchedules",
   "teacherInCharge",
   // Leen de la base lo que necesitan (queries.ts, issue #115)
@@ -3740,6 +4657,7 @@ const STATELESS_MUTATIONS = new Set<keyof typeof Mutation>([
   "createGithubIssue",
   "recordScan",
   "upsertEquipmentNote",
+  "toggleChecklistItem",
 ]);
 
 function entries<T extends object>(source: T): Array<[keyof T & string, Resolver]> {

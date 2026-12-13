@@ -43,6 +43,9 @@ const REQUIRED_TABLES = [
   "scan_events",
   "equipment_notes",
   "incident_templates",
+  "checklist_templates",
+  "room_preparations",
+  "room_preparation_checks",
 ];
 
 async function readiness(): Promise<boolean> {

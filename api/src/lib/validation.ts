@@ -1,4 +1,4 @@
-import { TICKET_PRIORITIES } from "../db/enums";
+import { LOCATION_KINDS, TICKET_PRIORITIES } from "../db/enums";
 import {
   INTERVENTION_TYPE_LABELS,
   KIND_MACHINE_CODE,
@@ -408,6 +408,52 @@ export function validateEquipmentNote(body: string): string | null {
     return `La nota no puede superar los ${NOTE_MAX_LENGTH} caracteres`;
   }
   return null;
+}
+
+// Checklist de salas (#99): plantilla por tipo de sala o por sala puntual
+export const CHECKLIST_MAX_ITEMS = 50;
+
+export interface ChecklistTemplateFields {
+  name: string;
+  locationKind?: string | null;
+  locationId?: string | null;
+  items: Array<{ key?: string | null; label: string; required: boolean }>;
+}
+
+function checklistScopeError(tpl: ChecklistTemplateFields): string | null {
+  const kind = tpl.locationKind?.trim() || null;
+  const location = tpl.locationId?.trim() || null;
+  if (kind && location) return "Elegí un tipo de sala o una sala, no los dos";
+  if (!kind && !location) return "Elegí un tipo de sala o una sala";
+  if (kind && !LOCATION_KINDS.includes(kind as (typeof LOCATION_KINDS)[number])) {
+    return "Tipo de sala inválido";
+  }
+  return null;
+}
+
+function checklistItemsError(items: ChecklistTemplateFields["items"]): string | null {
+  if (items.length < 1) return "Agregá al menos un ítem";
+  if (items.length > CHECKLIST_MAX_ITEMS) {
+    return `Máximo ${CHECKLIST_MAX_ITEMS} ítems por checklist`;
+  }
+  for (const item of items) {
+    const error = textLength(item.label, "Ítem", 2, 120);
+    if (error) return error;
+  }
+  const keys = items.map((item) => item.key?.trim()).filter((key): key is string => Boolean(key));
+  if (keys.some((key) => key.length > 64)) return "La clave de un ítem es demasiado larga";
+  if (new Set(keys).size !== keys.length) return "Hay ítems con la misma clave";
+  return null;
+}
+
+export function validateChecklistTemplate(
+  tpl: ChecklistTemplateFields,
+): FieldErrors<"name" | "scope" | "items"> {
+  return collect<"name" | "scope" | "items">([
+    ["name", textLength(tpl.name, "Nombre", 3, 80)],
+    ["scope", checklistScopeError(tpl)],
+    ["items", checklistItemsError(tpl.items)],
+  ]);
 }
 
 // ── Contrasenas ──────────────────────────────────────────────────────────────

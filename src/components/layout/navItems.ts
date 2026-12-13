@@ -9,6 +9,7 @@ import {
   CalendarClock,
   User,
   ClipboardList,
+  ListChecks,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
 import { isStaff } from "@/lib/roles";
@@ -63,6 +64,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: ClipboardList,
     labelKey: "nav.incidentTemplates",
     to: ROUTES.INCIDENT_TEMPLATES,
+    staffOnly: true,
+  },
+  {
+    icon: ListChecks,
+    labelKey: "nav.checklistTemplates",
+    to: ROUTES.CHECKLIST_TEMPLATES,
     staffOnly: true,
   },
   { icon: User, labelKey: "nav.profile", to: ROUTES.PROFILE, inTabBar: true },

@@ -2,6 +2,7 @@ import { t } from "@/i18n";
 import {
   INTERVENTION_TYPE_LABELS,
   KIND_MACHINE_CODE,
+  LOCATION_KIND_LABELS,
   LOCATION_KIND_LETTER,
   ROLE_CONFIG,
   SERVICE_TYPE_LABELS,
@@ -479,6 +480,37 @@ export function validateIncidentTemplate(
     ["priority", tpl.priority in TICKET_PRIORITY_CONFIG ? null : t("validation.ticket.priority")],
     ["title", textLength(tpl.title, t("field.title"), 3, 120)],
     ["description", textLength(tpl.description, t("field.description"), 5, 2000)],
+  ]);
+}
+
+export const CHECKLIST_ITEM_MAX = 120;
+
+export interface ChecklistTemplateFields {
+  name: string;
+  /** Alcance: todas las salas de un tipo, o una sala puntual (exactamente uno) */
+  scope: "kind" | "location";
+  locationKind: string;
+  locationId: string;
+  items: Array<{ label: string }>;
+}
+
+export function validateChecklistTemplate(
+  tpl: ChecklistTemplateFields,
+): FieldErrors<"name" | "scope" | "items"> {
+  const labels = tpl.items.map((i) => i.label.trim());
+  const scopeOk =
+    tpl.scope === "kind" ? tpl.locationKind in LOCATION_KIND_LABELS : tpl.locationId !== "";
+  return collect<"name" | "scope" | "items">([
+    ["name", textLength(tpl.name, t("field.name"), 3, 80)],
+    ["scope", scopeOk ? null : t("validation.checklist.scope")],
+    [
+      "items",
+      labels.length === 0
+        ? t("validation.checklist.items")
+        : labels.some((l) => l.length === 0 || l.length > CHECKLIST_ITEM_MAX)
+          ? t("validation.checklist.itemLabel", { max: CHECKLIST_ITEM_MAX })
+          : null,
+    ],
   ]);
 }
 

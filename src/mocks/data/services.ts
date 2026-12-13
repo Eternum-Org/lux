@@ -1,6 +1,7 @@
 import type { ServiceRequest } from "@/lib/types";
 import { mockUsers } from "./users";
 import { genDate } from "../generators";
+import { labRoom } from "./locations";
 
 const [, , , tec1, tec2, tec3, sol1, sol2, sol3, sol4, sol5, sol6] = mockUsers;
 
@@ -17,6 +18,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Preparar laboratorio 3 para taller de redes del módulo 4. Se necesitan 12 equipos configurados con Cisco Packet Tracer y acceso al servidor de práctica.",
     labNumber: "3",
+    ...labRoom("3"),
     softwareName: null,
     equipmentId: null,
     resolutionText:
@@ -33,6 +35,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Instalar MATLAB R2024a con el Toolbox de Señales y Procesamiento de Imágenes en los 8 equipos del laboratorio de electrónica.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "MATLAB R2024a",
     equipmentId: null,
     resolutionText: null,
@@ -48,6 +51,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Configurar el nuevo servidor de archivos institucional. Necesita configuración de active directory, cuotas de disco y políticas de acceso por departamento.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: "prod-3",
     resolutionText: null,
@@ -63,6 +67,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Preparar laboratorio 1 para evaluación final de programación el 2 de junio. Se necesitan 15 equipos con entorno de desarrollo Python y acceso a GitLab institucional.",
     labNumber: "1",
+    ...labRoom("1"),
     softwareName: null,
     equipmentId: null,
     resolutionText: null,
@@ -77,6 +82,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: null,
     description: "Instalar Adobe Creative Suite completo en los equipos de administración.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "Adobe Creative Suite",
     equipmentId: null,
     resolutionText:
@@ -93,6 +99,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Configurar impresora HP LaserJet en red para todos los equipos de administración. Crear cola de impresión compartida y configurar accesos.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: "prod-8",
     resolutionText:
@@ -109,6 +116,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Preparar salón B para presentación institucional el 30 de mayo. Se necesita proyector configurado con laptop y sistema de audio.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: null,
     resolutionText: null,
@@ -124,6 +132,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Instalar y configurar entorno de desarrollo Java (JDK 21 + IntelliJ IDEA) en los equipos del laboratorio 2.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "JDK 21 + IntelliJ IDEA",
     equipmentId: null,
     resolutionText:
@@ -140,6 +149,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Solicitud de revisión general de seguridad de la red WiFi institucional. Se han detectado dispositivos desconocidos conectados.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: null,
     resolutionText: null,
@@ -155,6 +165,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Preparar laboratorio 4 para el inicio del semestre con nueva distribución de escritorios y revisión de todos los equipos.",
     labNumber: "4",
+    ...labRoom("4"),
     softwareName: null,
     equipmentId: null,
     resolutionText:
@@ -171,6 +182,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Instalar Visual Studio Code y la extensión de Python en los equipos del laboratorio 1.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "Visual Studio Code",
     equipmentId: null,
     resolutionText: null,
@@ -186,6 +198,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Preparar el laboratorio 2 para la evaluación práctica de bases de datos del jueves.",
     labNumber: "2",
+    ...labRoom("2"),
     softwareName: null,
     equipmentId: null,
     resolutionText: null,
@@ -201,6 +214,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Configurar el proyector del salón 4 para que tome la entrada HDMI de la notebook docente.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: null,
     resolutionText: null,
@@ -215,6 +229,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec3,
     description: "Revisar la conexión Wi-Fi del salón 7: se corta durante las clases de la tarde.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: null,
     resolutionText: null,
@@ -229,6 +244,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec1,
     description: "Instalar LibreOffice 24 en la sala de profesores.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "LibreOffice 24",
     equipmentId: null,
     resolutionText: "LibreOffice 24.2 instalado en los 6 equipos de la sala de profesores.",
@@ -243,6 +259,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec2,
     description: "Preparar el laboratorio 3 con Packet Tracer para el parcial de redes.",
     labNumber: "3",
+    ...labRoom("3"),
     softwareName: null,
     equipmentId: null,
     resolutionText:
@@ -258,6 +275,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: null,
     description: "Instalar un segundo monitor en el puesto del aula 2.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: null,
     resolutionText: "No hay equipamiento disponible para este pedido.",
@@ -272,6 +290,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec3,
     description: "Actualizar Arduino IDE a la versión 2 en el laboratorio de electrónica.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "Arduino IDE 2",
     equipmentId: null,
     resolutionText:
@@ -288,6 +307,7 @@ export const mockServices: ServiceRequest[] = [
     description:
       "Dejar el laboratorio 1 con usuarios de invitado para la jornada de puertas abiertas.",
     labNumber: "1",
+    ...labRoom("1"),
     softwareName: null,
     equipmentId: null,
     resolutionText:
@@ -303,6 +323,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec2,
     description: "Recuperar archivos de un pendrive que no reconoce el equipo de dirección.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: null,
     resolutionText:
@@ -318,6 +339,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec3,
     description: "Instalar GIMP en los 10 equipos del laboratorio de diseño.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "GIMP 2.10",
     equipmentId: null,
     resolutionText: "GIMP 2.10 instalado en los 10 equipos del laboratorio de diseño.",
@@ -332,6 +354,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec1,
     description: "Configurar la impresora de administración para escanear a correo.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: null,
     equipmentId: null,
     resolutionText: "Escaneo a correo configurado con la cuenta institucional de administración.",
@@ -346,6 +369,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec2,
     description: "Preparar el laboratorio 2 con máquinas virtuales Ubuntu para el taller de Linux.",
     labNumber: "2",
+    ...labRoom("2"),
     softwareName: null,
     equipmentId: null,
     resolutionText: "Máquinas virtuales Ubuntu 24.04 creadas en VirtualBox en los 12 equipos.",
@@ -360,6 +384,7 @@ export const mockServices: ServiceRequest[] = [
     assignedTo: tec3,
     description: "Instalar AutoCAD educativo en el laboratorio 3.",
     labNumber: null,
+    ...labRoom(null),
     softwareName: "AutoCAD 2025",
     equipmentId: null,
     resolutionText: "AutoCAD 2025 educativo instalado con licencia de red en el laboratorio 3.",
