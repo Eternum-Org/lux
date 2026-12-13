@@ -10,7 +10,7 @@ import type { Loan, LoanStatus } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
-import { MetricCardSkeleton } from "@/components/skeletons/CardSkeleton";
+import { CompactMetricCardSkeleton } from "@/components/skeletons/CardSkeleton";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +29,7 @@ import { NoticeLine, PinMark, pinRowClass } from "@/components/ui/pin";
 import { idQuery, loanPin, pinnedFirst } from "@/lib/pins";
 import { STAFF_ROLES } from "@/lib/roles";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const LOANS_QUERY = `
  query GetLoans($status: String, $userId: ID, $startDate: String, $endDate: String) {
@@ -174,13 +175,16 @@ export function LoansPage() {
         </Button>
       </div>
 
-      {showSkeleton ? (
-        <div className="grid grid-cols-3 gap-4">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <MetricCardSkeleton key={i} />
-          ))}
-        </div>
-      ) : (
+      <SkeletonSwap
+        loading={showSkeleton}
+        skeleton={
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <CompactMetricCardSkeleton key={i} />
+            ))}
+          </div>
+        }
+      >
         <div
           className={cn(
             "grid grid-cols-3 gap-2 sm:gap-4 transition-all duration-300 ease-out",
@@ -204,7 +208,7 @@ export function LoansPage() {
                 {m.label}
               </p>
               <p
-                className="text-xl font-bold tracking-tight sm:text-3xl"
+                className="text-xl font-bold tracking-tight tabular-nums sm:text-3xl"
                 style={{ color: m.color }}
               >
                 {m.value}
@@ -212,7 +216,7 @@ export function LoansPage() {
             </div>
           ))}
         </div>
-      )}
+      </SkeletonSwap>
 
       <div className="space-y-2">
         <div className="flex gap-3 flex-wrap">
@@ -261,161 +265,164 @@ export function LoansPage() {
       <ErrorAlert>{actionError}</ErrorAlert>
 
       <div className="space-y-3">
-        {showSkeleton ? (
-          <TableSkeleton rows={8} cols={isStaff ? 7 : 5} />
-        ) : listed.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground text-sm font-medium">
-            {dateActive
-              ? t("filters.emptyRange")
-              : hiddenFinished > 0
-                ? t("loans.emptyOpen")
-                : t("loans.empty")}
-          </div>
-        ) : (
-          <div
-            className={cn(
-              "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
-              isLoading && "opacity-75 blur-xs pointer-events-none",
-            )}
-          >
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  {(
-                    [
-                      "label.equipment",
-                      ...(isStaff ? (["label.user"] as const) : []),
-                      "label.status",
-                      "loans.col.approvedBy",
-                      "loans.col.due",
-                      "loans.col.created",
-                      ...(isStaff ? (["label.actions"] as const) : []),
-                    ] as const
-                  ).map((h) => (
-                    <th
-                      key={h}
-                      className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                    >
-                      {t(h)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((l) => {
-                  const statusConf = LOAN_STATUS_CONFIG[l.status];
-                  const busy = busyId === l.id;
-                  const pinState = pin(l);
-                  const notice = noticeFor("loan", l.id);
-                  return (
-                    <tr
-                      key={l.id}
-                      className={cn(
-                        "border-b border-border last:border-0 transition-colors",
-                        pinRowClass(pinState),
-                      )}
-                    >
-                      {/* El ID va debajo del equipo y no en una columna propia: asi la
-                          tabla sigue entrando a lo ancho con letra grande */}
-                      <td className="px-4 py-3">
-                        <p className="text-sm font-semibold text-foreground">
-                          {l.equipment.brand} {l.equipment.model}
-                        </p>
-                        <p className="text-xs text-muted-foreground font-medium">
-                          <PinMark state={pinState} />
-                          <span className="font-mono">{l.id}</span> · {l.equipment.location}
-                        </p>
-                      </td>
-                      {isStaff && (
-                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium whitespace-normal">
-                          {l.user.name}
-                        </td>
-                      )}
-                      <td className="px-4 py-3 min-w-36 whitespace-normal">
-                        <Badge color={statusConf.color} withDot>
-                          {statusConf.label}
-                        </Badge>
-                        {l.status === "rejected" && l.rejectionReason && (
-                          <p className="text-xs text-muted-foreground mt-1 max-w-56">
-                            {l.rejectionReason}
-                          </p>
+        <SkeletonSwap
+          loading={showSkeleton}
+          skeleton={<TableSkeleton rows={8} cols={isStaff ? 7 : 5} />}
+        >
+          {listed.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground text-sm font-medium">
+              {dateActive
+                ? t("filters.emptyRange")
+                : hiddenFinished > 0
+                  ? t("loans.emptyOpen")
+                  : t("loans.empty")}
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
+                isLoading && "opacity-75 blur-xs pointer-events-none",
+              )}
+            >
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-border">
+                    {(
+                      [
+                        "label.equipment",
+                        ...(isStaff ? (["label.user"] as const) : []),
+                        "label.status",
+                        "loans.col.approvedBy",
+                        "loans.col.due",
+                        "loans.col.created",
+                        ...(isStaff ? (["label.actions"] as const) : []),
+                      ] as const
+                    ).map((h) => (
+                      <th
+                        key={h}
+                        className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                      >
+                        {t(h)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((l) => {
+                    const statusConf = LOAN_STATUS_CONFIG[l.status];
+                    const busy = busyId === l.id;
+                    const pinState = pin(l);
+                    const notice = noticeFor("loan", l.id);
+                    return (
+                      <tr
+                        key={l.id}
+                        className={cn(
+                          "border-b border-border last:border-0 transition-colors",
+                          pinRowClass(pinState),
                         )}
-                        {l.deliveredBy && l.deliveredAt && l.status !== "returned" && (
-                          <p className="text-xs text-muted-foreground mt-1 max-w-44">
-                            {t("loans.deliveredBy", {
-                              name: l.deliveredBy.name,
-                              date: formatDate(l.deliveredAt),
-                            })}
-                          </p>
-                        )}
-                        {notice && <NoticeLine notice={notice} />}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground font-medium whitespace-normal">
-                        {l.approvedBy?.name ?? "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {formatDate(l.returnDate)}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {formatDate(l.issueDate)}
-                      </td>
-                      {isStaff && (
+                      >
+                        {/* El ID va debajo del equipo y no en una columna propia: asi la
+                            tabla sigue entrando a lo ancho con letra grande */}
                         <td className="px-4 py-3">
-                          <div className="flex gap-1.5">
-                            {l.status === "pending" && (
-                              <>
+                          <p className="text-sm font-semibold text-foreground">
+                            {l.equipment.brand} {l.equipment.model}
+                          </p>
+                          <p className="text-xs text-muted-foreground font-medium">
+                            <PinMark state={pinState} />
+                            <span className="font-mono">{l.id}</span> · {l.equipment.location}
+                          </p>
+                        </td>
+                        {isStaff && (
+                          <td className="px-4 py-3 text-sm text-muted-foreground font-medium whitespace-normal">
+                            {l.user.name}
+                          </td>
+                        )}
+                        <td className="px-4 py-3 min-w-36 whitespace-normal">
+                          <Badge color={statusConf.color} withDot>
+                            {statusConf.label}
+                          </Badge>
+                          {l.status === "rejected" && l.rejectionReason && (
+                            <p className="text-xs text-muted-foreground mt-1 max-w-56">
+                              {l.rejectionReason}
+                            </p>
+                          )}
+                          {l.deliveredBy && l.deliveredAt && l.status !== "returned" && (
+                            <p className="text-xs text-muted-foreground mt-1 max-w-44">
+                              {t("loans.deliveredBy", {
+                                name: l.deliveredBy.name,
+                                date: formatDate(l.deliveredAt),
+                              })}
+                            </p>
+                          )}
+                          {notice && <NoticeLine notice={notice} />}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium whitespace-normal">
+                          {l.approvedBy?.name ?? "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {formatDate(l.returnDate)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {formatDate(l.issueDate)}
+                        </td>
+                        {isStaff && (
+                          <td className="px-4 py-3">
+                            <div className="flex gap-1.5">
+                              {l.status === "pending" && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={busy}
+                                    onClick={() => runAction(l.id, APPROVE_MUTATION)}
+                                  >
+                                    <CheckCircle className="h-3.5 w-3.5" />
+                                    {t("loans.approve")}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    disabled={busy}
+                                    onClick={() => setRejecting(l)}
+                                  >
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    {t("loans.reject")}
+                                  </Button>
+                                </>
+                              )}
+                              {l.status === "approved" && (
                                 <Button
                                   size="sm"
                                   variant="secondary"
                                   disabled={busy}
-                                  onClick={() => runAction(l.id, APPROVE_MUTATION)}
+                                  onClick={() => runAction(l.id, DELIVER_MUTATION)}
                                 >
-                                  <CheckCircle className="h-3.5 w-3.5" />
-                                  {t("loans.approve")}
+                                  <PackageCheck className="h-3.5 w-3.5" />
+                                  {t("loans.deliver")}
                                 </Button>
+                              )}
+                              {RETURNABLE_LOAN_STATUSES.includes(l.status) && (
                                 <Button
                                   size="sm"
-                                  variant="destructive"
+                                  variant="secondary"
                                   disabled={busy}
-                                  onClick={() => setRejecting(l)}
+                                  onClick={() => setReturning(l)}
                                 >
-                                  <XCircle className="h-3.5 w-3.5" />
-                                  {t("loans.reject")}
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  {t("loans.return")}
                                 </Button>
-                              </>
-                            )}
-                            {l.status === "approved" && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={busy}
-                                onClick={() => runAction(l.id, DELIVER_MUTATION)}
-                              >
-                                <PackageCheck className="h-3.5 w-3.5" />
-                                {t("loans.deliver")}
-                              </Button>
-                            )}
-                            {RETURNABLE_LOAN_STATUSES.includes(l.status) && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={busy}
-                                onClick={() => setReturning(l)}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                                {t("loans.return")}
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                              )}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SkeletonSwap>
 
         <Pagination
           page={current}

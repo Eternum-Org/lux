@@ -34,6 +34,7 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Textarea } from "@/components/ui/textarea";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const TEMPLATES_QUERY = `
   query IncidentTemplates($status: String) {
@@ -178,133 +179,136 @@ export function IncidentTemplates() {
       {error && <ErrorAlert>{t("common.error", { error })}</ErrorAlert>}
       <ErrorAlert>{actionError}</ErrorAlert>
 
-      {isLoading && !data ? (
-        <TableSkeleton rows={5} cols={6} />
-      ) : templates.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground text-sm">
-          {t("templates.empty")}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                {(
-                  [
-                    "label.name",
-                    "label.category",
-                    "label.priority",
-                    "label.status",
-                    "templates.author",
-                    "templates.updated",
-                    "templates.actions",
-                  ] as const
-                ).map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-2 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                  >
-                    {t(h)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {templates.map((tpl) => {
-                const status = TEMPLATE_STATUS_CONFIG[tpl.status];
-                const allowed = can(tpl);
-                const busy = busyId === tpl.id;
-                return (
-                  <tr key={tpl.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-2 min-w-48 max-w-72 whitespace-normal">
-                      <p className="text-sm font-semibold text-foreground">{tpl.name}</p>
-                      <p className="text-xs text-muted-foreground">{tpl.title}</p>
-                    </td>
-                    <td className="px-4 py-2 text-sm text-muted-foreground">
-                      {TICKET_CATEGORY_LABELS[tpl.category]}
-                    </td>
-                    <td className="px-4 py-2">
-                      <Badge color={TICKET_PRIORITY_CONFIG[tpl.priority].color}>
-                        {TICKET_PRIORITY_CONFIG[tpl.priority].label}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2">
-                      <Badge color={status.color} withDot>
-                        {status.label}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2 text-sm text-muted-foreground whitespace-normal">
-                      {tpl.author.name}
-                    </td>
-                    <td className="px-4 py-2 text-xs text-muted-foreground">
-                      {formatDate(tpl.updatedAt)}
-                    </td>
-                    <td className="px-4 py-2">
-                      <div className="flex flex-wrap gap-1.5">
-                        {allowed.edit && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => setPending({ kind: "form", template: tpl })}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                            {t("common.edit")}
-                          </Button>
-                        )}
-                        {allowed.submit && (
-                          <Button
-                            variant="info"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => run(tpl.id, SUBMIT_MUTATION, { id: tpl.id })}
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                            {t("templates.submit")}
-                          </Button>
-                        )}
-                        {allowed.review && (
-                          <>
+      <SkeletonSwap
+        loading={isLoading && !data}
+        skeleton={<TableSkeleton rows={5} cols={6} dense />}
+      >
+        {templates.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground text-sm">
+            {t("templates.empty")}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  {(
+                    [
+                      "label.name",
+                      "label.category",
+                      "label.priority",
+                      "label.status",
+                      "templates.author",
+                      "templates.updated",
+                      "templates.actions",
+                    ] as const
+                  ).map((h) => (
+                    <th
+                      key={h}
+                      className="px-4 py-2 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                    >
+                      {t(h)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {templates.map((tpl) => {
+                  const status = TEMPLATE_STATUS_CONFIG[tpl.status];
+                  const allowed = can(tpl);
+                  const busy = busyId === tpl.id;
+                  return (
+                    <tr key={tpl.id} className="border-b border-border last:border-0">
+                      <td className="px-4 py-2 min-w-48 max-w-72 whitespace-normal">
+                        <p className="text-sm font-semibold text-foreground">{tpl.name}</p>
+                        <p className="text-xs text-muted-foreground">{tpl.title}</p>
+                      </td>
+                      <td className="px-4 py-2 text-sm text-muted-foreground">
+                        {TICKET_CATEGORY_LABELS[tpl.category]}
+                      </td>
+                      <td className="px-4 py-2">
+                        <Badge color={TICKET_PRIORITY_CONFIG[tpl.priority].color}>
+                          {TICKET_PRIORITY_CONFIG[tpl.priority].label}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-2">
+                        <Badge color={status.color} withDot>
+                          {status.label}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-2 text-sm text-muted-foreground whitespace-normal">
+                        {tpl.author.name}
+                      </td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">
+                        {formatDate(tpl.updatedAt)}
+                      </td>
+                      <td className="px-4 py-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {allowed.edit && (
                             <Button
-                              variant="success"
+                              variant="secondary"
                               size="sm"
                               disabled={busy}
-                              onClick={() => run(tpl.id, APPROVE_MUTATION, { id: tpl.id })}
+                              onClick={() => setPending({ kind: "form", template: tpl })}
                             >
-                              <Check className="h-3.5 w-3.5" />
-                              {t("templates.approve")}
+                              <Pencil className="h-3.5 w-3.5" />
+                              {t("common.edit")}
                             </Button>
+                          )}
+                          {allowed.submit && (
                             <Button
-                              variant="destructive"
+                              variant="info"
                               size="sm"
                               disabled={busy}
-                              onClick={() => setPending({ kind: "reject", template: tpl })}
+                              onClick={() => run(tpl.id, SUBMIT_MUTATION, { id: tpl.id })}
                             >
-                              <X className="h-3.5 w-3.5" />
-                              {t("templates.reject")}
+                              <Send className="h-3.5 w-3.5" />
+                              {t("templates.submit")}
                             </Button>
-                          </>
-                        )}
-                        {allowed.retire && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => setPending({ kind: "retire", template: tpl })}
-                          >
-                            <Ban className="h-3.5 w-3.5" />
-                            {t("templates.retire")}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                          )}
+                          {allowed.review && (
+                            <>
+                              <Button
+                                variant="success"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => run(tpl.id, APPROVE_MUTATION, { id: tpl.id })}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                {t("templates.approve")}
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => setPending({ kind: "reject", template: tpl })}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                {t("templates.reject")}
+                              </Button>
+                            </>
+                          )}
+                          {allowed.retire && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setPending({ kind: "retire", template: tpl })}
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                              {t("templates.retire")}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SkeletonSwap>
 
       {/* AnimatePresence: cada dialogo anima su salida antes de desmontarse */}
       <AnimatePresence>

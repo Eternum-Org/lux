@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { OptionSelect } from "@/components/ui/option-select";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const INTERVENTIONS_QUERY = `
   query GetInterventions($equipmentId: ID!) {
@@ -82,62 +83,67 @@ export function EquipmentInterventions({ equipmentId, canEdit }: EquipmentInterv
         </div>
       </CardHeader>
       <CardContent>
-        {isLoading && !data ? (
-          <div className="space-y-2">
-            {["a", "b"].map((k) => (
-              <div key={k} className="h-14 rounded-xl bg-muted/50 animate-pulse" />
-            ))}
-          </div>
-        ) : error ? (
-          <p className="text-sm text-destructive">{t("interventions.loadError", { error })}</p>
-        ) : interventions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("interventions.empty")}</p>
-        ) : (
-          <ol className="space-y-2">
-            {interventions.map((i) => (
-              <li
-                key={i.id}
-                className="flex items-start gap-3 rounded-xl border border-border/70 p-3"
-              >
-                <Wrench className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge color="info">{INTERVENTION_TYPE_LABELS[i.type]}</Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTime(i.performedAt)} · {i.technician.name}
-                    </span>
-                    {i.ticketId && (
-                      <Link
-                        to={`${ROUTES.TICKETS}/${i.ticketId}`}
-                        className="text-xs font-mono text-primary hover:underline"
-                      >
-                        {i.ticketId}
-                      </Link>
+        <SkeletonSwap
+          loading={isLoading && !data}
+          skeleton={
+            <div className="space-y-2">
+              {["a", "b"].map((k) => (
+                <div key={k} className="h-14 rounded-xl bg-muted/50 animate-pulse" />
+              ))}
+            </div>
+          }
+        >
+          {error ? (
+            <p className="text-sm text-destructive">{t("interventions.loadError", { error })}</p>
+          ) : interventions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("interventions.empty")}</p>
+          ) : (
+            <ol className="space-y-2">
+              {interventions.map((i) => (
+                <li
+                  key={i.id}
+                  className="flex items-start gap-3 rounded-xl border border-border/70 p-3"
+                >
+                  <Wrench className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge color="info">{INTERVENTION_TYPE_LABELS[i.type]}</Badge>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(i.performedAt)} · {i.technician.name}
+                      </span>
+                      {i.ticketId && (
+                        <Link
+                          to={`${ROUTES.TICKETS}/${i.ticketId}`}
+                          className="text-xs font-mono text-primary hover:underline"
+                        >
+                          {i.ticketId}
+                        </Link>
+                      )}
+                    </div>
+                    <p className="text-sm text-foreground whitespace-pre-line break-words">
+                      {i.description}
+                    </p>
+                    {i.partsReplaced && (
+                      <p className="text-xs text-muted-foreground">
+                        {t("interventions.parts", { parts: i.partsReplaced })}
+                      </p>
                     )}
                   </div>
-                  <p className="text-sm text-foreground whitespace-pre-line break-words">
-                    {i.description}
-                  </p>
-                  {i.partsReplaced && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("interventions.parts", { parts: i.partsReplaced })}
-                    </p>
+                  {canEdit && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setEditing(i)}
+                      aria-label={t("interventions.edit")}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
                   )}
-                </div>
-                {canEdit && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEditing(i)}
-                    aria-label={t("interventions.edit")}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </SkeletonSwap>
       </CardContent>
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>

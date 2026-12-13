@@ -192,7 +192,7 @@ export function ServiceDetail() {
                     <p className="text-xs text-muted-foreground uppercase tracking-widest mb-0.5">
                       {t("label.date")}
                     </p>
-                    <p className="text-foreground">{formatDate(service.createdAt)}</p>
+                    <p className="text-foreground tabular-nums">{formatDate(service.createdAt)}</p>
                   </div>
                   {canManage && !isClosed ? (
                     <div>

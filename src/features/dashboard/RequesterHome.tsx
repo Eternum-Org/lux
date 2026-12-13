@@ -8,6 +8,7 @@ import { gql, formatNumber } from "@/lib/utils";
 import { ROUTES } from "@/lib/constants";
 import type { DashboardStats } from "@/lib/types";
 import { CardSkeleton } from "@/components/skeletons/CardSkeleton";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 import { MetricCard } from "./MetricCard";
 import { RequesterTickets } from "./RequesterTickets";
 import { RequesterEstimates } from "./RequesterEstimates";
@@ -120,64 +121,73 @@ export function RequesterHome() {
         ))}
       </section>
 
-      {isLoading && !stats ? (
-        <CardSkeleton count={3} />
-      ) : error ? (
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
-          {t("home.loadError", { error })}
-        </div>
-      ) : (
-        overview && (
-          <>
-            <section
-              aria-label={t("home.activity")}
-              className="grid grid-cols-1 sm:grid-cols-3 gap-4"
-            >
-              <MetricCard
-                icon={Ticket}
-                label={t("home.myTickets")}
-                value={stats?.openTickets ?? 0}
-                color="rgb(255,159,10)"
-                to={ROUTES.TICKETS}
-              />
-              <MetricCard
-                icon={Wrench}
-                label={t("home.myServices")}
-                value={stats?.pendingServices ?? 0}
-                color="rgb(255,69,58)"
-                to={ROUTES.SERVICES}
-              />
-              <MetricCard
-                icon={Star}
-                label={t("home.satisfaction")}
-                value={
-                  average === null
-                    ? "—"
-                    : formatNumber(average, {
-                        minimumFractionDigits: 1,
-                        maximumFractionDigits: 1,
-                      })
-                }
-                hint={
-                  satisfaction && satisfaction.count > 0
-                    ? t("home.satisfactionHint", { count: satisfaction.count })
-                    : t("home.satisfactionEmpty")
-                }
-                color="rgb(255,159,10)"
-              />
-            </section>
+      <SkeletonSwap
+        loading={isLoading && !stats}
+        skeleton={
+          <CardSkeleton
+            count={3}
+            className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+            withHint
+          />
+        }
+      >
+        {error ? (
+          <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+            {t("home.loadError", { error })}
+          </div>
+        ) : (
+          overview && (
+            <div className="space-y-8">
+              <section
+                aria-label={t("home.activity")}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+              >
+                <MetricCard
+                  icon={Ticket}
+                  label={t("home.myTickets")}
+                  value={stats?.openTickets ?? 0}
+                  color="rgb(255,159,10)"
+                  to={ROUTES.TICKETS}
+                />
+                <MetricCard
+                  icon={Wrench}
+                  label={t("home.myServices")}
+                  value={stats?.pendingServices ?? 0}
+                  color="rgb(255,69,58)"
+                  to={ROUTES.SERVICES}
+                />
+                <MetricCard
+                  icon={Star}
+                  label={t("home.satisfaction")}
+                  value={
+                    average === null
+                      ? "—"
+                      : formatNumber(average, {
+                          minimumFractionDigits: 1,
+                          maximumFractionDigits: 1,
+                        })
+                  }
+                  hint={
+                    satisfaction && satisfaction.count > 0
+                      ? t("home.satisfactionHint", { count: satisfaction.count })
+                      : t("home.satisfactionEmpty")
+                  }
+                  color="rgb(255,159,10)"
+                />
+              </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="lg:col-span-2">
-                <RequesterTickets tickets={overview.activeTickets} />
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="lg:col-span-2">
+                  <RequesterTickets tickets={overview.activeTickets} />
+                </div>
+                <RequesterEstimates estimates={overview.estimates} />
               </div>
-              <RequesterEstimates estimates={overview.estimates} />
-            </div>
 
-            <RequesterAreas areas={overview.areas} />
-          </>
-        )
-      )}
+              <RequesterAreas areas={overview.areas} />
+            </div>
+          )
+        )}
+      </SkeletonSwap>
     </div>
   );
 }

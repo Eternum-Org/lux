@@ -15,7 +15,12 @@ import {
 import type { DashboardStats, TicketStatus } from "@/lib/types";
 import { LuxPieChart } from "@/components/charts/PieChart";
 import { LuxBarChart } from "@/components/charts/BarChart";
-import { CardSkeleton, ChartSkeleton } from "@/components/skeletons/CardSkeleton";
+import {
+  CardSkeleton,
+  ChartSkeleton,
+  WorkQueueSkeleton,
+} from "@/components/skeletons/CardSkeleton";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 import { Button } from "@/components/ui/button";
 import { isStaff, ADMIN_ROLES } from "@/lib/roles";
 import { MetricCard } from "./MetricCard";
@@ -127,104 +132,112 @@ function StaffDashboard() {
         </div>
       </div>
 
-      {stats?.workQueue && <WorkQueue queue={stats.workQueue} />}
-
-      {isInitialLoading ? (
-        <CardSkeleton count={4} />
-      ) : error ? (
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
-          {t("dashboard.loadError", { error })}
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 transition-all duration-300 ease-out",
-            isLoading && "opacity-75 blur-xs pointer-events-none",
-          )}
-        >
-          <MetricCard
-            icon={Package}
-            label={t("dashboard.metric.equipment")}
-            value={stats?.totalEquipment ?? 0}
-            color="rgb(0,122,255)"
-          />
-          <MetricCard
-            icon={Ticket}
-            label={t("dashboard.metric.openTickets")}
-            value={stats?.openTickets ?? 0}
-            color="rgb(255,159,10)"
-          />
-          <MetricCard
-            icon={BookOpen}
-            label={t("dashboard.metric.activeLoans")}
-            value={stats?.activeLoans ?? 0}
-            color="rgb(52,199,89)"
-          />
-          <MetricCard
-            icon={Wrench}
-            label={t("dashboard.metric.pendingServices")}
-            value={stats?.pendingServices ?? 0}
-            color="rgb(255,69,58)"
-          />
-        </div>
-      )}
-
-      {isInitialLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <ChartSkeleton />
-          <ChartSkeleton />
-        </div>
-      ) : (
-        !error &&
-        pieData.length > 0 && (
-          <div
-            className={cn(
-              "grid grid-cols-1 lg:grid-cols-2 gap-4 transition-all duration-300 ease-out",
-              isLoading && "opacity-75 blur-xs pointer-events-none",
-            )}
-          >
-            <LuxPieChart data={pieData} title={t("dashboard.chart.ticketsByStatus")} />
-            <LuxBarChart
-              data={barData}
-              title={t("dashboard.chart.services", { period: DASHBOARD_PERIOD_LABELS[period] })}
-              color="rgb(0,122,255)"
-            />
+      <SkeletonSwap
+        loading={isInitialLoading}
+        skeleton={
+          <div className="space-y-8">
+            <WorkQueueSkeleton />
+            <CardSkeleton count={4} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <ChartSkeleton />
+              <ChartSkeleton />
+            </div>
           </div>
-        )
-      )}
+        }
+      >
+        <div className="space-y-8">
+          {stats?.workQueue && <WorkQueue queue={stats.workQueue} />}
 
-      {!isInitialLoading && !error && stats && (
-        <div
-          className={cn(
-            "rounded-2xl border border-border/70 bg-card/40 backdrop-blur-xl p-6 transition-all duration-300 ease-out",
-            isLoading && "opacity-75 blur-xs pointer-events-none",
+          {error ? (
+            <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+              {t("dashboard.loadError", { error })}
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 transition-all duration-300 ease-out",
+                isLoading && "opacity-75 blur-xs pointer-events-none",
+              )}
+            >
+              <MetricCard
+                icon={Package}
+                label={t("dashboard.metric.equipment")}
+                value={stats?.totalEquipment ?? 0}
+                color="rgb(0,122,255)"
+              />
+              <MetricCard
+                icon={Ticket}
+                label={t("dashboard.metric.openTickets")}
+                value={stats?.openTickets ?? 0}
+                color="rgb(255,159,10)"
+              />
+              <MetricCard
+                icon={BookOpen}
+                label={t("dashboard.metric.activeLoans")}
+                value={stats?.activeLoans ?? 0}
+                color="rgb(52,199,89)"
+              />
+              <MetricCard
+                icon={Wrench}
+                label={t("dashboard.metric.pendingServices")}
+                value={stats?.pendingServices ?? 0}
+                color="rgb(255,69,58)"
+              />
+            </div>
           )}
-        >
-          <div className="flex items-center gap-2 mb-4">
-            <TrendingUp className="h-4 w-4 text-primary" />
-            <p className="text-sm font-semibold text-foreground">{t("dashboard.systemState")}</p>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {pieData.map((item) => (
-              <div key={item.name} className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">{item.name}</span>
-                  <span className="text-xs font-semibold text-foreground">{item.value}</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${Math.min((item.value / Math.max(stats?.openTickets ?? 1, 1)) * 100, 100)}%`,
-                      backgroundColor: item.color,
-                    }}
-                  />
-                </div>
+
+          {!error && pieData.length > 0 && (
+            <div
+              className={cn(
+                "grid grid-cols-1 lg:grid-cols-2 gap-4 transition-all duration-300 ease-out",
+                isLoading && "opacity-75 blur-xs pointer-events-none",
+              )}
+            >
+              <LuxPieChart data={pieData} title={t("dashboard.chart.ticketsByStatus")} />
+              <LuxBarChart
+                data={barData}
+                title={t("dashboard.chart.services", { period: DASHBOARD_PERIOD_LABELS[period] })}
+                color="rgb(0,122,255)"
+              />
+            </div>
+          )}
+
+          {!error && stats && (
+            <div
+              className={cn(
+                "rounded-2xl border border-border/70 bg-card/40 backdrop-blur-xl p-6 transition-all duration-300 ease-out",
+                isLoading && "opacity-75 blur-xs pointer-events-none",
+              )}
+            >
+              <div className="flex items-center gap-2 mb-4">
+                <TrendingUp className="h-4 w-4 text-primary" />
+                <p className="text-sm font-semibold text-foreground">{t("dashboard.systemState")}</p>
               </div>
-            ))}
-          </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {pieData.map((item) => (
+                  <div key={item.name} className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">{item.name}</span>
+                      <span className="text-xs font-semibold text-foreground tabular-nums">
+                        {item.value}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${Math.min((item.value / Math.max(stats?.openTickets ?? 1, 1)) * 100, 100)}%`,
+                          backgroundColor: item.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </SkeletonSwap>
     </div>
   );
 }
