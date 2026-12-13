@@ -27,7 +27,7 @@ Leyenda: `[ ]` pendiente · `[~]` parcial · `[x]` hecho y verificado.
 ## Otros
 
 - [ ] **Credenciales en dev.** dev.eternum.lat no muestra las credenciales de prueba: el build con API real las deja fuera. #91
-- [ ] **Branding.** Nuevo logo Lux desde el CDN, en un único `<LuxLogo>`. Bloqueado hasta que los assets estén en el CDN. #92
+- [~] **Branding.** Nuevo logo Lux en un único `<LuxLogo>` (7 usos reemplazados, claro/oscuro/alto contraste, favicon, apple-touch-icon, OG, assets del scaffold fuera). Verificado en navegador y `bun test`. Falta subir `public/branding/*` al CDN y fijar `VITE_CDN_URL` (hoy sirve la copia local) y permitirlo en la CSP (#87). #92
 
 ## UI
 

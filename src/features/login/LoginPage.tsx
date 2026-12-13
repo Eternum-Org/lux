@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
-import { Zap, AlertCircle, Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { LuxLogo } from "@/components/brand/LuxLogo";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/hooks/useI18n";
 import { LanguageSwitcher } from "@/components/accessibility/LanguageSwitcher";
@@ -111,9 +112,7 @@ export function LoginPage() {
         className="w-full max-w-sm"
       >
         <div className="flex flex-col items-center mb-10">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-[0_16px_32px_rgba(0,122,255,0.25)] mb-5">
-            <Zap className="h-8 w-8 text-white" />
-          </div>
+          <LuxLogo variant="full" className="h-16 mb-5" />
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {t("login.title")}
           </h1>

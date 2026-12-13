@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Zap } from "lucide-react";
+import { LuxLogo } from "@/components/brand/LuxLogo";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/hooks/useI18n";
 import { ROUTES } from "@/lib/constants";
@@ -29,9 +29,7 @@ export function WaitToLogin() {
     <div className="min-h-screen flex items-center justify-center bg-app-light dark:bg-app-dark">
       <div className="w-full max-w-md px-4 space-y-8">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-            <Zap className="h-5 w-5 text-white" />
-          </div>
+          <LuxLogo variant="mark" className="h-10" alt="" />
           <div>
             <Skeleton className="h-4 w-32 rounded mb-1.5" />
             <Skeleton className="h-3 w-20 rounded" />

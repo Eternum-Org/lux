@@ -2,4 +2,5 @@
 
 interface ImportMetaEnv {
   readonly VITE_ENABLE_MOCKS?: string;
+  readonly VITE_CDN_URL?: string;
 }
