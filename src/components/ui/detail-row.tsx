@@ -7,7 +7,7 @@ export function DetailRow({ label, value }: { label: string; value: ReactNode })
       <span className="text-xs text-muted-foreground uppercase tracking-widest font-medium">
         {label}
       </span>
-      <span className="text-sm text-foreground">{value ?? "—"}</span>
+      <span className="text-sm text-foreground tabular-nums">{value ?? "—"}</span>
     </div>
   );
 }

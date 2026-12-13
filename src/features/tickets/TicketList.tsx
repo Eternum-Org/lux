@@ -49,6 +49,7 @@ import { idQuery, pinnedFirst, ticketPin } from "@/lib/pins";
 import { STAFF_ROLES } from "@/lib/roles";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { firstError, validateTicket } from "@/lib/validation";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const TICKETS_QUERY = `
   query GetTickets($submittedById: ID, $startDate: String, $endDate: String) {
@@ -274,102 +275,105 @@ export function TicketList() {
 
       {error && <ErrorAlert>{t("common.error", { error })}</ErrorAlert>}
 
-      {showSkeleton ? (
-        <TableSkeleton rows={8} cols={5} />
-      ) : tickets.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground text-sm">
-          {dateActive
-            ? t("filters.emptyRange")
-            : hiddenResolved > 0
-              ? t("tickets.emptyOpen")
-              : t("tickets.empty")}
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
-            isLoading && "opacity-75 blur-xs pointer-events-none",
-          )}
-        >
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                {(
-                  [
-                    "label.id",
-                    "label.title",
-                    "label.status",
-                    "label.priority",
-                    "label.category",
-                    "label.assignedTo",
-                    "label.requester",
-                    "label.date",
-                  ] as const
-                ).map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-2 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                  >
-                    {t(h)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((tk) => {
-                const statusConf = TICKET_STATUS_CONFIG[tk.status];
-                const pinState = pin(tk);
-                const notice = noticeFor("ticket", tk.id);
-                return (
-                  <tr
-                    key={tk.id}
-                    className={cn(
-                      "border-b border-border last:border-0 transition-colors",
-                      pinRowClass(pinState),
-                    )}
-                  >
-                    <td className="px-4 py-2 text-xs text-muted-foreground font-mono">
-                      <PinMark state={pinState} />
-                      {tk.id}
-                    </td>
-                    <td className="px-4 py-2 min-w-48 max-w-72 whitespace-normal">
-                      <Link
-                        to={`${ROUTES.TICKETS}/${tk.id}`}
-                        className="inline-flex min-h-11 items-center text-sm font-semibold text-foreground hover:underline sm:min-h-0"
-                      >
-                        {truncate(tk.title, 48)}
-                      </Link>
-                      {notice && <NoticeLine notice={notice} />}
-                    </td>
-                    <td className="px-4 py-2">
-                      <Badge color={statusConf.color} withDot>
-                        {statusConf.label}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2">
-                      <Badge color={TICKET_PRIORITY_CONFIG[tk.priority].color}>
-                        {TICKET_PRIORITY_CONFIG[tk.priority].label}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2 text-sm text-muted-foreground font-medium">
-                      {TICKET_CATEGORY_LABELS[tk.category]}
-                    </td>
-                    <td className="px-4 py-2 text-sm text-muted-foreground font-medium whitespace-normal">
-                      {tk.assignedTo?.name ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-sm text-muted-foreground font-medium whitespace-normal">
-                      {tk.submittedBy.name}
-                    </td>
-                    <td className="px-4 py-2 text-xs text-muted-foreground">
-                      {formatDate(tk.createdAt)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <SkeletonSwap
+        loading={showSkeleton}
+        skeleton={<TableSkeleton rows={8} cols={8} dense rowHeight="h-10" />}
+      >
+        {tickets.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground text-sm">
+            {dateActive
+              ? t("filters.emptyRange")
+              : hiddenResolved > 0
+                ? t("tickets.emptyOpen")
+                : t("tickets.empty")}
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
+              isLoading && "opacity-75 blur-xs pointer-events-none",
+            )}
+          >
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  {(
+                    [
+                      "label.id",
+                      "label.title",
+                      "label.status",
+                      "label.priority",
+                      "label.category",
+                      "label.assignedTo",
+                      "label.requester",
+                      "label.date",
+                    ] as const
+                  ).map((h) => (
+                    <th
+                      key={h}
+                      className="px-4 py-2 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                    >
+                      {t(h)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((tk) => {
+                  const statusConf = TICKET_STATUS_CONFIG[tk.status];
+                  const pinState = pin(tk);
+                  const notice = noticeFor("ticket", tk.id);
+                  return (
+                    <tr
+                      key={tk.id}
+                      className={cn(
+                        "border-b border-border last:border-0 transition-colors",
+                        pinRowClass(pinState),
+                      )}
+                    >
+                      <td className="px-4 py-2 text-xs text-muted-foreground font-mono">
+                        <PinMark state={pinState} />
+                        {tk.id}
+                      </td>
+                      <td className="px-4 py-2 min-w-48 max-w-72 whitespace-normal">
+                        <Link
+                          to={`${ROUTES.TICKETS}/${tk.id}`}
+                          className="inline-flex min-h-11 items-center text-sm font-semibold text-foreground hover:underline sm:min-h-0"
+                        >
+                          {truncate(tk.title, 48)}
+                        </Link>
+                        {notice && <NoticeLine notice={notice} />}
+                      </td>
+                      <td className="px-4 py-2">
+                        <Badge color={statusConf.color} withDot>
+                          {statusConf.label}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-2">
+                        <Badge color={TICKET_PRIORITY_CONFIG[tk.priority].color}>
+                          {TICKET_PRIORITY_CONFIG[tk.priority].label}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-2 text-sm text-muted-foreground font-medium">
+                        {TICKET_CATEGORY_LABELS[tk.category]}
+                      </td>
+                      <td className="px-4 py-2 text-sm text-muted-foreground font-medium whitespace-normal">
+                        {tk.assignedTo?.name ?? "—"}
+                      </td>
+                      <td className="px-4 py-2 text-sm text-muted-foreground font-medium whitespace-normal">
+                        {tk.submittedBy.name}
+                      </td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">
+                        {formatDate(tk.createdAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SkeletonSwap>
 
       <Pagination
         page={current}

@@ -29,6 +29,7 @@ import { UPDATE_USER_MUTATION, UserForm } from "./UserForm";
 import { UserImportDialog } from "./UserImportDialog";
 import { OptionSelect } from "@/components/ui/option-select";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const USERS_QUERY = `
   query GetUsers {
@@ -162,98 +163,98 @@ export function UserManagement() {
 
       <ErrorAlert>{actionError}</ErrorAlert>
 
-      {showSkeleton ? (
-        <TableSkeleton rows={8} cols={7} />
-      ) : users.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground text-sm font-medium">
-          {t("admin.users.empty")}
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
-            isLoading && "opacity-75 blur-xs pointer-events-none",
-          )}
-        >
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                {[
-                  t("label.name"),
-                  t("label.dni"),
-                  t("label.email"),
-                  t("label.student"),
-                  t("label.role"),
-                  t("label.status"),
-                  t("label.actions"),
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => {
-                const status = USER_STATUS_CONFIG[u.isActive ? "active" : "inactive"];
-                return (
-                  <tr
-                    key={u.id}
-                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
-                  >
-                    <td className="px-4 py-3 text-sm font-semibold text-foreground">
-                      <button
-                        type="button"
-                        className="text-left hover:underline underline-offset-4 cursor-pointer"
-                        onClick={() => setDetailUser(u)}
-                      >
-                        {u.name}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground font-mono">{u.dni}</td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground">{u.email}</td>
-                    <td className="px-4 py-3">
-                      <StudentCell user={u} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        <Badge color={ROLE_CONFIG[u.role].color}>{ROLE_CONFIG[u.role].label}</Badge>
-                        {u.isTeacher && <Badge color="info">{t("admin.users.teacher")}</Badge>}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge color={status.color} withDot={u.isActive}>
-                        {status.label}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        {canEditUser(me, u) && (
-                          <Button size="sm" variant="ghost" onClick={() => setEditUser(u)}>
-                            {t("common.edit")}
-                          </Button>
-                        )}
-                        {canToggleUserActive(me, u) && (
-                          <Button
-                            size="sm"
-                            variant={u.isActive ? "destructive" : "success"}
-                            onClick={() => handleToggleActive(u)}
-                          >
-                            {u.isActive ? t("admin.users.deactivate") : t("admin.users.activate")}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <SkeletonSwap loading={showSkeleton} skeleton={<TableSkeleton rows={8} cols={7} />}>
+        {users.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground text-sm font-medium">
+            {t("admin.users.empty")}
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
+              isLoading && "opacity-75 blur-xs pointer-events-none",
+            )}
+          >
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  {[
+                    t("label.name"),
+                    t("label.dni"),
+                    t("label.email"),
+                    t("label.student"),
+                    t("label.role"),
+                    t("label.status"),
+                    t("label.actions"),
+                  ].map((h) => (
+                    <th
+                      key={h}
+                      className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => {
+                  const status = USER_STATUS_CONFIG[u.isActive ? "active" : "inactive"];
+                  return (
+                    <tr
+                      key={u.id}
+                      className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
+                    >
+                      <td className="px-4 py-3 text-sm font-semibold text-foreground">
+                        <button
+                          type="button"
+                          className="text-left hover:underline underline-offset-4 cursor-pointer"
+                          onClick={() => setDetailUser(u)}
+                        >
+                          {u.name}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground font-mono">{u.dni}</td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">{u.email}</td>
+                      <td className="px-4 py-3">
+                        <StudentCell user={u} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge color={ROLE_CONFIG[u.role].color}>{ROLE_CONFIG[u.role].label}</Badge>
+                          {u.isTeacher && <Badge color="info">{t("admin.users.teacher")}</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge color={status.color} withDot={u.isActive}>
+                          {status.label}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-2">
+                          {canEditUser(me, u) && (
+                            <Button size="sm" variant="ghost" onClick={() => setEditUser(u)}>
+                              {t("common.edit")}
+                            </Button>
+                          )}
+                          {canToggleUserActive(me, u) && (
+                            <Button
+                              size="sm"
+                              variant={u.isActive ? "destructive" : "success"}
+                              onClick={() => handleToggleActive(u)}
+                            >
+                              {u.isActive ? t("admin.users.deactivate") : t("admin.users.activate")}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SkeletonSwap>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>

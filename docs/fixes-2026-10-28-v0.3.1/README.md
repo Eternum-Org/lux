@@ -34,7 +34,7 @@ Leyenda: `[ ]` pendiente · `[~]` parcial · `[x]` hecho y verificado.
 - [ ] **Onboarding y diálogos.** Overlay según el tema y animación de salida al completar o saltar. #93
 - [ ] **Sidebar.** El logo y los iconos no se mueven ni cambian de tamaño al colapsar. #94
 - [ ] **Ayuda.** Acordeones animados al abrir y cerrar; carga en cascada con fade-in. #95
-- [ ] **Carga de datos.** Transición suave de skeleton a valores; números tabulares. #96
+- [~] **Carga de datos.** Transición suave de skeleton a valores; números tabulares. #96 — `SkeletonSwap` (crossfade, respeta reduced motion) en dashboard, listas, tablas y detalle; skeletons con las medidas del contenido; `tabular-nums` en métricas, tablas y fechas. Pendiente: skeletons de EquipmentHistory, EquipmentForm, ProductDetail (cabecera), WizardSkeleton, MobileTickets (detalle) y HelpPage (otra sesión).
 - [ ] **Cambio de idioma.** Actualizar los textos sin remontar la app. #97
 
 ## UX

@@ -35,6 +35,7 @@ import { NoticeLine, PinMark, pinRowClass } from "@/components/ui/pin";
 import { idQuery, pinnedFirst, servicePin } from "@/lib/pins";
 import { STAFF_ROLES } from "@/lib/roles";
 import type { MessageKey } from "@/i18n";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const SERVICES_QUERY = `
   query GetServiceRequests($requestedById: ID, $startDate: String, $endDate: String) {
@@ -208,90 +209,90 @@ export function ServiceList() {
       </div>
 
       <div className="space-y-3">
-        {showSkeleton ? (
-          <TableSkeleton rows={6} cols={7} />
-        ) : services.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground text-sm font-medium">
-            {dateActive
-              ? t("filters.emptyRange")
-              : hiddenClosed > 0
-                ? t("services.emptyOpen")
-                : t("services.empty")}
-          </div>
-        ) : (
-          <div
-            className={cn(
-              "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
-              isLoading && "opacity-75 blur-xs pointer-events-none",
-            )}
-          >
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  {SERVICE_COLUMNS.map((h) => (
-                    <th
-                      key={h ?? "actions"}
-                      className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                    >
-                      {h ? t(h) : ""}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((s) => {
-                  const statusConf = SERVICE_STATUS_CONFIG[s.status];
-                  const pinState = pin(s);
-                  const notice = noticeFor("service_request", s.id);
-                  return (
-                    <tr
-                      key={s.id}
-                      className={cn(
-                        "border-b border-border last:border-0 transition-colors",
-                        pinRowClass(pinState),
-                      )}
-                    >
-                      <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
-                        <PinMark state={pinState} />
-                        {s.id}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
-                        {SERVICE_TYPE_LABELS[s.type]}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-foreground min-w-48 max-w-xs whitespace-normal">
-                        {/* El tooltip con la descripcion completa va solo sobre el texto, no sobre el aviso */}
-                        <span title={s.description}>{truncate(s.description, 60)}</span>
-                        {notice && <NoticeLine notice={notice} />}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge color={statusConf.color} withDot>
-                          {statusConf.label}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
-                        {s.requestedBy.name}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
-                        {s.assignedTo?.name ?? "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {formatDate(s.createdAt)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Link
-                          to={`${ROUTES.SERVICES}/${s.id}`}
-                          className="inline-flex min-h-11 items-center text-xs font-semibold text-primary hover:underline sm:min-h-0"
-                        >
-                          {t("services.viewDetail")}
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <SkeletonSwap loading={showSkeleton} skeleton={<TableSkeleton rows={6} cols={7} />}>
+          {services.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground text-sm font-medium">
+              {dateActive
+                ? t("filters.emptyRange")
+                : hiddenClosed > 0
+                  ? t("services.emptyOpen")
+                  : t("services.empty")}
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "rounded-2xl border border-border/70 overflow-x-auto bg-card/20 backdrop-blur-sm transition-all duration-300 ease-out",
+                isLoading && "opacity-75 blur-xs pointer-events-none",
+              )}
+            >
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-border">
+                    {SERVICE_COLUMNS.map((h) => (
+                      <th
+                        key={h ?? "actions"}
+                        className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                      >
+                        {h ? t(h) : ""}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((s) => {
+                    const statusConf = SERVICE_STATUS_CONFIG[s.status];
+                    const pinState = pin(s);
+                    const notice = noticeFor("service_request", s.id);
+                    return (
+                      <tr
+                        key={s.id}
+                        className={cn(
+                          "border-b border-border last:border-0 transition-colors",
+                          pinRowClass(pinState),
+                        )}
+                      >
+                        <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
+                          <PinMark state={pinState} />
+                          {s.id}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
+                          {SERVICE_TYPE_LABELS[s.type]}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-foreground min-w-48 max-w-xs whitespace-normal">
+                          {/* El tooltip con la descripcion completa va solo sobre el texto, no sobre el aviso */}
+                          <span title={s.description}>{truncate(s.description, 60)}</span>
+                          {notice && <NoticeLine notice={notice} />}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge color={statusConf.color} withDot>
+                            {statusConf.label}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
+                          {s.requestedBy.name}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground font-medium">
+                          {s.assignedTo?.name ?? "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {formatDate(s.createdAt)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Link
+                            to={`${ROUTES.SERVICES}/${s.id}`}
+                            className="inline-flex min-h-11 items-center text-xs font-semibold text-primary hover:underline sm:min-h-0"
+                          >
+                            {t("services.viewDetail")}
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SkeletonSwap>
 
         <Pagination
           page={current}

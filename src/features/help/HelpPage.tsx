@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   ChevronDown,
@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { useAsync } from "@/hooks/useSkeleton";
 import { useI18n } from "@/hooks/useI18n";
-import { ROUTES, SPRING_TRANSITION } from "@/lib/constants";
+import { ROUTES, staggerVariants } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 import {
   HELP_CATEGORY_LABEL_KEYS,
   countHelpItems,
@@ -42,22 +43,62 @@ interface FaqItemProps {
 }
 
 function FaqItem({ item, lang, openOnSearch }: FaqItemProps) {
+  const reduceMotion = useReducedMotion();
+  const { item: itemVariants } = staggerVariants(reduceMotion);
+  const baseId = useId();
+  const buttonId = `${baseId}-trigger`;
+  const panelId = `${baseId}-panel`;
+  const [open, setOpen] = useState(openOnSearch);
+  const [prevSearch, setPrevSearch] = useState(openOnSearch);
+
+  // Al empezar o terminar una busqueda el estado vuelve al valor de la busqueda; el usuario puede seguir alternando.
+  if (prevSearch !== openOnSearch) {
+    setPrevSearch(openOnSearch);
+    setOpen(openOnSearch);
+  }
+
   return (
-    <details
-      open={openOnSearch || undefined}
-      className="group border-t border-border/40 first:border-t-0"
-    >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">{helpTextFor(item.question, lang)}</span>
-        <ChevronDown
-          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
-          aria-hidden="true"
-        />
-      </summary>
-      <div className="px-4 pb-4 text-sm leading-relaxed whitespace-pre-line text-muted-foreground sm:px-5">
-        {helpTextFor(item.answer, lang)}
-      </div>
-    </details>
+    <motion.div variants={itemVariants} className="border-t border-border/40 first:border-t-0">
+      <h3>
+        <button
+          type="button"
+          id={buttonId}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+          className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5"
+        >
+          <span className="min-w-0">{helpTextFor(item.question, lang)}</span>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-muted-foreground",
+              !reduceMotion && "transition-transform duration-200",
+              open && "rotate-180",
+            )}
+            aria-hidden="true"
+          />
+        </button>
+      </h3>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="panel"
+            id={panelId}
+            role="region"
+            aria-labelledby={buttonId}
+            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 text-sm leading-relaxed whitespace-pre-line text-muted-foreground sm:px-5">
+              {helpTextFor(item.answer, lang)}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }
 
@@ -157,6 +198,8 @@ function ContactCard({ config, lang, mailto, guideLabel }: ContactCardProps) {
 
 export function HelpPage() {
   const { t, lang } = useI18n();
+  const reduceMotion = useReducedMotion();
+  const stagger = staggerVariants(reduceMotion);
   const [query, setQuery] = useState("");
   const { data, isLoading, error, refetch } = useAsync(loadHelpConfig, []);
 
@@ -247,12 +290,7 @@ export function HelpPage() {
         </div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={SPRING_TRANSITION}
-        className="space-y-6"
-      >
+      <div className="space-y-6">
         {isLoading && (
           <div className="space-y-3" aria-busy="true" aria-label={t("help.loading")}>
             <Skeleton className="h-[86px] w-full" />
@@ -263,67 +301,81 @@ export function HelpPage() {
         )}
 
         {!isLoading && error && (
-          <Card className="hover:translate-y-0 hover:border-border/70 hover:bg-card/60 hover:shadow-xs">
-            <CardContent className="flex flex-col items-start gap-3 p-6">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                {t("help.error.title")}
-              </h2>
-              <p className="max-w-lg text-sm text-muted-foreground">{t("help.error.text")}</p>
-              <details className="w-full text-xs text-muted-foreground">
-                <summary className="cursor-pointer select-none font-medium">
-                  {t("help.error.detail")}
-                </summary>
-                <p className="mt-1 break-words font-mono text-[11px] leading-relaxed">{error}</p>
-              </details>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button size="sm" onClick={refetch}>
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("common.retry")}
-                </Button>
-                <Button size="sm" variant="secondary" asChild>
-                  <Link to={ROUTES.DASHBOARD}>{t("errorPage.backHome")}</Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            <Card className="hover:translate-y-0 hover:border-border/70 hover:bg-card/60 hover:shadow-xs">
+              <CardContent className="flex flex-col items-start gap-3 p-6">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                  <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  {t("help.error.title")}
+                </h2>
+                <p className="max-w-lg text-sm text-muted-foreground">{t("help.error.text")}</p>
+                <details className="w-full text-xs text-muted-foreground">
+                  <summary className="cursor-pointer select-none font-medium">
+                    {t("help.error.detail")}
+                  </summary>
+                  <p className="mt-1 break-words font-mono text-[11px] leading-relaxed">{error}</p>
+                </details>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button size="sm" onClick={refetch}>
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("common.retry")}
+                  </Button>
+                  <Button size="sm" variant="secondary" asChild>
+                    <Link to={ROUTES.DASHBOARD}>{t("errorPage.backHome")}</Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
         )}
 
         {!isLoading && data && (
-          <>
-            {searchField}
+          <motion.div
+            variants={stagger.container}
+            initial="hidden"
+            animate="show"
+            className="space-y-6"
+          >
+            <motion.div variants={stagger.item}>{searchField}</motion.div>
 
             {matching === 0 ? (
-              <Card className="hover:translate-y-0 hover:border-border/70 hover:bg-card/60 hover:shadow-xs">
-                <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-                    <SearchX className="h-6 w-6" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-base font-semibold text-foreground">
-                    {t("help.empty.title")}
-                  </h2>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    {t("help.empty.text", { query: query.trim() })}
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-2 pt-1">
-                    <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
-                      {t("help.empty.clear")}
-                    </Button>
-                    <Button size="sm" asChild>
-                      <a href={mailto}>
-                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t("help.contact.cta")}
-                      </a>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+              <motion.div variants={stagger.item}>
+                <Card className="hover:translate-y-0 hover:border-border/70 hover:bg-card/60 hover:shadow-xs">
+                  <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                      <SearchX className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                    <h2 className="text-base font-semibold text-foreground">
+                      {t("help.empty.title")}
+                    </h2>
+                    <p className="max-w-sm text-sm text-muted-foreground">
+                      {t("help.empty.text", { query: query.trim() })}
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2 pt-1">
+                      <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
+                        {t("help.empty.clear")}
+                      </Button>
+                      <Button size="sm" asChild>
+                        <a href={mailto}>
+                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t("help.contact.cta")}
+                        </a>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
             ) : (
               <div className="space-y-6">
                 {categories.map((category) => (
-                  <section
+                  <motion.section
+                    variants={stagger.item}
                     key={category.id}
                     aria-labelledby={`help-category-${category.id}`}
                     className="space-y-2"
@@ -340,24 +392,28 @@ export function HelpPage() {
                       </Badge>
                     </div>
                     <Card className="overflow-hidden hover:translate-y-0 hover:border-border/70 hover:bg-card/60 hover:shadow-xs">
-                      {category.items.map((item) => (
-                        <FaqItem
-                          key={`${category.id}-${item.id}`}
-                          item={item}
-                          lang={lang}
-                          openOnSearch={searching}
-                        />
-                      ))}
+                      <motion.div variants={stagger.container}>
+                        {category.items.map((item) => (
+                          <FaqItem
+                            key={`${category.id}-${item.id}`}
+                            item={item}
+                            lang={lang}
+                            openOnSearch={searching}
+                          />
+                        ))}
+                      </motion.div>
                     </Card>
-                  </section>
+                  </motion.section>
                 ))}
               </div>
             )}
 
-            <ContactCard config={data} lang={lang} mailto={mailto} guideLabel={guideLabel} />
-          </>
+            <motion.div variants={stagger.item}>
+              <ContactCard config={data} lang={lang} mailto={mailto} guideLabel={guideLabel} />
+            </motion.div>
+          </motion.div>
         )}
-      </motion.div>
+      </div>
     </div>
   );
 }

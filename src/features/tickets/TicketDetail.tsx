@@ -22,6 +22,7 @@ import { TicketWizard } from "./TicketWizard";
 import { CommentThread } from "@/components/comments/CommentThread";
 import { STAFF_ROLES } from "@/lib/roles";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const TICKET_QUERY = `
  query GetTicket($id: ID!) {
@@ -75,7 +76,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <p className="text-xs text-muted-foreground uppercase tracking-widest mb-0.5">{label}</p>
-      <div className="text-sm text-foreground">{children}</div>
+      <div className="text-sm text-foreground tabular-nums">{children}</div>
     </div>
   );
 }
@@ -277,31 +278,36 @@ export function TicketDetail() {
         <ErrorAlert>{t("common.error", { error: actionError || error || "" })}</ErrorAlert>
       )}
 
-      {isLoading && !ticket ? (
-        <Card>
-          <CardContent className="pt-6">
-            <WizardSkeleton />
-          </CardContent>
-        </Card>
-      ) : ticket && !isStaff ? (
-        <TicketReadOnly ticket={ticket} onRated={refetch} />
-      ) : ticket ? (
-        <Card>
-          <CardContent className="pt-6">
-            <TicketWizard ticket={ticket} onComplete={refetch} canComplete={isStaff} />
-          </CardContent>
-        </Card>
-      ) : (
-        !error && (
+      <SkeletonSwap
+        loading={isLoading && !ticket}
+        skeleton={
           <Card>
             <CardContent className="pt-6">
-              <div className="text-center py-16 text-muted-foreground">
-                {t("tickets.detail.notFound")}
-              </div>
+              <WizardSkeleton />
             </CardContent>
           </Card>
-        )
-      )}
+        }
+      >
+        {ticket && !isStaff ? (
+          <TicketReadOnly ticket={ticket} onRated={refetch} />
+        ) : ticket ? (
+          <Card>
+            <CardContent className="pt-6">
+              <TicketWizard ticket={ticket} onComplete={refetch} canComplete={isStaff} />
+            </CardContent>
+          </Card>
+        ) : (
+          !error && (
+            <Card>
+              <CardContent className="pt-6">
+                <div className="text-center py-16 text-muted-foreground">
+                  {t("tickets.detail.notFound")}
+                </div>
+              </CardContent>
+            </Card>
+          )
+        )}
+      </SkeletonSwap>
 
       {ticket && <CommentThread entityType="ticket" entityId={ticket.id} />}
     </div>

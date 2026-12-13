@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Bug, Copy, ExternalLink, Eye, Github, Search } from "lucide-react";
 import { useAsync } from "@/hooks/useSkeleton";
 import { useI18n } from "@/hooks/useI18n";
@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const LIST_QUERY = `
  query GetErrorReports($status: String) {
@@ -403,9 +404,7 @@ export function IssuesPage() {
 
       {error && <ErrorAlert>{t("admin.issues.loadFailed", { error })}</ErrorAlert>}
 
-      {isLoading && !data ? (
-        <TableSkeleton rows={6} cols={7} />
-      ) : (
+      <SkeletonSwap loading={isLoading && !data} skeleton={<TableSkeleton rows={6} cols={7} />}>
         <div className="rounded-2xl border border-border overflow-x-auto bg-card/20 backdrop-blur-sm">
           <table className="w-full">
             <thead>
@@ -471,15 +470,18 @@ export function IssuesPage() {
             </tbody>
           </table>
         </div>
-      )}
+      </SkeletonSwap>
 
-      {selected && (
-        <IssueDetail
-          id={selected}
-          onClose={() => setSelected(null)}
-          onChanged={() => setReloadKey((n) => n + 1)}
-        />
-      )}
+      <AnimatePresence>
+        {selected && (
+          <IssueDetail
+            key={selected}
+            id={selected}
+            onClose={() => setSelected(null)}
+            onChanged={() => setReloadKey((n) => n + 1)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

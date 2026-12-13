@@ -13,6 +13,7 @@ import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { useDateRangeParams } from "@/hooks/useDateRangeParams";
 import type { StatusColor } from "@/lib/constants";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const LOGS_QUERY = `
  query GetActivityLogs($userId: ID, $operation: String, $startDate: String, $endDate: String) {
@@ -140,67 +141,67 @@ export function ActivityLog() {
         <DateRangeFilter value={dateRange} onChange={setDateRange} />
       </div>
 
-      {isLoading ? (
-        <TableSkeleton rows={8} cols={5} />
-      ) : logs.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground text-sm">
-          {dateActive ? t("filters.emptyRange") : t("common.noData")}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-border overflow-x-auto bg-card/20 backdrop-blur-sm">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                {[
-                  t("admin.logs.col.timestamp"),
-                  t("label.user"),
-                  t("admin.logs.col.operation"),
-                  t("admin.logs.col.entity"),
-                  t("label.id"),
-                  t("admin.logs.col.details"),
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+      <SkeletonSwap loading={isLoading} skeleton={<TableSkeleton rows={8} cols={5} />}>
+        {logs.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground text-sm">
+            {dateActive ? t("filters.emptyRange") : t("common.noData")}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-border overflow-x-auto bg-card/20 backdrop-blur-sm">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  {[
+                    t("admin.logs.col.timestamp"),
+                    t("label.user"),
+                    t("admin.logs.col.operation"),
+                    t("admin.logs.col.entity"),
+                    t("label.id"),
+                    t("admin.logs.col.details"),
+                  ].map((h) => (
+                    <th
+                      key={h}
+                      className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((l, i) => (
+                  <motion.tr
+                    key={l.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ ...SPRING_TRANSITION, delay: i * 0.01 }}
+                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
                   >
-                    {h}
-                  </th>
+                    <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                      {formatDateTime(l.timestamp)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-foreground">{l.userName}</td>
+                    <td className="px-4 py-3">
+                      <Badge color={opColor(l.operation)} className="text-[10px]">
+                        {codeLabel("activity.op.", l.operation)}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {codeLabel("activity.entity.", l.entity)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
+                      {l.entityId}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground min-w-48 max-w-xs whitespace-normal">
+                      {details(l.details)}
+                    </td>
+                  </motion.tr>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((l, i) => (
-                <motion.tr
-                  key={l.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ ...SPRING_TRANSITION, delay: i * 0.01 }}
-                  className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
-                >
-                  <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                    {formatDateTime(l.timestamp)}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-foreground">{l.userName}</td>
-                  <td className="px-4 py-3">
-                    <Badge color={opColor(l.operation)} className="text-[10px]">
-                      {codeLabel("activity.op.", l.operation)}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">
-                    {codeLabel("activity.entity.", l.entity)}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
-                    {l.entityId}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground min-w-48 max-w-xs whitespace-normal">
-                    {details(l.details)}
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SkeletonSwap>
     </div>
   );
 }

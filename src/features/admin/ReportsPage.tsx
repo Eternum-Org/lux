@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const REPORTS_QUERY = `
  query GetReports {
@@ -91,10 +92,11 @@ export function ReportsPage() {
 
       {error && <ErrorAlert>{t("reports.loadFailed", { error })}</ErrorAlert>}
 
-      {isLoading && !reports ? (
-        <TableSkeleton rows={6} cols={4} />
-      ) : (
-        reports && (
+      <SkeletonSwap
+        loading={isLoading && !reports}
+        skeleton={<TableSkeleton rows={6} cols={4} dense />}
+      >
+        {reports && (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -274,8 +276,8 @@ export function ReportsPage() {
               )}
             </ReportCard>
           </motion.div>
-        )
-      )}
+        )}
+      </SkeletonSwap>
     </div>
   );
 }

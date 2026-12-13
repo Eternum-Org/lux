@@ -10,6 +10,7 @@ import { TICKET_CATEGORY_LABELS, ROUTES, SPRING_TRANSITION } from "@/lib/constan
 import type { Ticket } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
+import { SkeletonSwap } from "@/components/ui/skeleton-swap";
 
 const OOL_QUERY = `
  query GetOolTickets {
@@ -63,73 +64,73 @@ export function OolList() {
         </div>
       </div>
 
-      {isLoading ? (
-        <TableSkeleton rows={5} cols={4} />
-      ) : tickets.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground text-sm">
-          {t("tickets.ool.empty")}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-border overflow-x-auto bg-card/20 backdrop-blur-sm">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                {(
-                  [
-                    "label.id",
-                    "label.title",
-                    "label.category",
-                    "label.requester",
-                    "label.date",
-                    null,
-                  ] as const
-                ).map((h) => (
-                  <th
-                    key={h ?? "actions"}
-                    className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
-                  >
-                    {h ? t(h) : ""}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {tickets.map((tk, i) => (
-                <motion.tr
-                  key={tk.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ ...SPRING_TRANSITION, delay: i * 0.04 }}
-                  className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
-                >
-                  <td className="px-4 py-3 text-xs text-muted-foreground font-mono">{tk.id}</td>
-                  <td className="px-4 py-3">
-                    <Link
-                      to={`${ROUTES.TICKETS}/${tk.id}`}
-                      className="inline-flex min-h-11 items-center text-sm font-medium text-foreground hover:underline sm:min-h-0"
+      <SkeletonSwap loading={isLoading} skeleton={<TableSkeleton rows={5} cols={4} />}>
+        {tickets.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground text-sm">
+            {t("tickets.ool.empty")}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-border overflow-x-auto bg-card/20 backdrop-blur-sm">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  {(
+                    [
+                      "label.id",
+                      "label.title",
+                      "label.category",
+                      "label.requester",
+                      "label.date",
+                      null,
+                    ] as const
+                  ).map((h) => (
+                    <th
+                      key={h ?? "actions"}
+                      className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground"
                     >
-                      {tk.title}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">
-                    {TICKET_CATEGORY_LABELS[tk.category]}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">{tk.submittedBy.name}</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {formatDate(tk.createdAt)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Button size="sm" variant="secondary" onClick={() => handleClaim(tk.id)}>
-                      <UserCheck className="h-3.5 w-3.5" />
-                      {t("tickets.ool.claim")}
-                    </Button>
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      {h ? t(h) : ""}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {tickets.map((tk, i) => (
+                  <motion.tr
+                    key={tk.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ ...SPRING_TRANSITION, delay: i * 0.04 }}
+                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
+                  >
+                    <td className="px-4 py-3 text-xs text-muted-foreground font-mono">{tk.id}</td>
+                    <td className="px-4 py-3">
+                      <Link
+                        to={`${ROUTES.TICKETS}/${tk.id}`}
+                        className="inline-flex min-h-11 items-center text-sm font-medium text-foreground hover:underline sm:min-h-0"
+                      >
+                        {tk.title}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {TICKET_CATEGORY_LABELS[tk.category]}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">{tk.submittedBy.name}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {formatDate(tk.createdAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Button size="sm" variant="secondary" onClick={() => handleClaim(tk.id)}>
+                        <UserCheck className="h-3.5 w-3.5" />
+                        {t("tickets.ool.claim")}
+                      </Button>
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SkeletonSwap>
     </div>
   );
 }
