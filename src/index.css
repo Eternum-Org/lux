@@ -446,6 +446,14 @@ html.dark[data-contrast="high"] {
   table td {
     white-space: nowrap;
   }
+
+  /* Cifras de ancho fijo en tablas, fechas y listas de datos: al cargar los
+     valores o cambiar un numero, el texto no se corre ni cambia de ancho. */
+  table,
+  time,
+  dd {
+    font-variant-numeric: tabular-nums;
+  }
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-family, var(--font-sans));
