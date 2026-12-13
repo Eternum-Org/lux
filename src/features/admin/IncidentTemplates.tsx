@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { Ban, Check, Pencil, Plus, Send, X } from "lucide-react";
 import { useAsync } from "@/hooks/useSkeleton";
 import { useAuth } from "@/hooks/useAuth";
@@ -309,19 +310,33 @@ export function IncidentTemplates() {
         )}
       </SkeletonSwap>
 
-      {pending?.kind === "form" && (
-        <TemplateFormDialog
-          template={pending.template}
-          onClose={() => setPending(null)}
-          onSaved={done}
-        />
-      )}
-      {pending?.kind === "reject" && (
-        <RejectDialog template={pending.template} onClose={() => setPending(null)} onDone={done} />
-      )}
-      {pending?.kind === "retire" && (
-        <RetireDialog template={pending.template} onClose={() => setPending(null)} onDone={done} />
-      )}
+      {/* AnimatePresence: cada dialogo anima su salida antes de desmontarse */}
+      <AnimatePresence>
+        {pending?.kind === "form" && (
+          <TemplateFormDialog
+            key="form"
+            template={pending.template}
+            onClose={() => setPending(null)}
+            onSaved={done}
+          />
+        )}
+        {pending?.kind === "reject" && (
+          <RejectDialog
+            key="reject"
+            template={pending.template}
+            onClose={() => setPending(null)}
+            onDone={done}
+          />
+        )}
+        {pending?.kind === "retire" && (
+          <RetireDialog
+            key="retire"
+            template={pending.template}
+            onClose={() => setPending(null)}
+            onDone={done}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
